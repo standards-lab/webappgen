@@ -21,17 +21,17 @@ project's tasks, deployment, and the contributor workflow.
 - **Standalone kind** (built): [`internal/standalone`](../internal/standalone/): `new standalone
   <dir>` writes the starter, then the standalone kind's own files over it (`index.html`,
   `vite.config.ts`, `public/config.json`, and `.claude/settings.json`, which sets `MISE_ENV=agent`
-  for Claude Code). `--install` then runs `mise install` and
-  `mise run install` in the project. Its goldens, in `test/testdata/`, are the starter's `README.md`
-  and `mise.toml` templates as the kind writes them for `my-app`, byte for byte.
-- **Service-app kind** (built): [`internal/serviceapp`](../internal/serviceapp/): `new
-  service-app <module> <dir>` copies go-web-sdk-template v0.17.0 with gonew, and `inject
-  service-app <service-dir>` takes an existing copy; each writes the client, its Go package,
-  `internal/app/client.go`, `scripts/check/client.sh`, `scripts/dev.sh`, and `.air.toml`, and
-  edits the service's wiring, `mise.toml`, `mise.agent.toml`, and CI, printing the edits a
-  differing service leaves. The service's `check` runs the client's step first, and the agent
-  profile's `check:client` runs it alone. `--install` runs the install steps.
-  [docs/service-app.md](../docs/service-app.md) details what is written.
+  for Claude Code). `--install` then runs `mise install` and `mise run install` in the project.
+  Its goldens, in `test/testdata/`, are the starter's `README.md` and `mise.toml` templates as the
+  kind writes them for `my-app`, byte for byte.
+- **Service-app kind** (built): [`internal/serviceapp`](../internal/serviceapp/): `new service-app
+  <module> <dir>` copies go-web-sdk-template v0.17.0 with gonew, and `inject service-app
+  <service-dir>` takes an existing copy; each writes the client, its Go package,
+  `internal/app/client.go`, `scripts/check/client.sh`, `scripts/dev.sh`, and `.air.toml`, and edits
+  the service's wiring, `mise.toml`, `mise.agent.toml`, and CI. `inject` leaves a service that
+  differs from the template unedited and prints every edit. The service's `check` runs the client's
+  step first, and the agent profile's `check:client` runs it alone. `--install` runs the install
+  steps. [docs/service-app.md](../docs/service-app.md) details what is written.
 - **The written project** (built): [`internal/starter/files`](../internal/starter/files/), the
   starter every kind writes before its own files, on the layers by exact tag with a committed
   lockfile. With the standalone kind's files it is the foundation's application page with Help

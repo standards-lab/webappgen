@@ -21,8 +21,8 @@ host and port; no check runs them. The check's size step is a report, with no bu
 
 `check` runs the step scripts in `scripts/check/` in order, stopping at the first failure:
 ESLint, Prettier, shellcheck, the source and test type-checks, the unit tier, the build, its size,
-and the browser tier. Under `MISE_ENV=agent`, `mise.agent.toml` adds each step as a
-`check:<step>` task from `.agent/mise-tasks/`, which runs that step alone.
+and the browser tier. Under `MISE_ENV=agent`, `mise.agent.toml` adds the tasks in
+`.agent/mise-tasks/`, a `check:<step>` task for each step that runs that step alone.
 `.claude/settings.json` sets `MISE_ENV=agent` for Claude Code, so an agent has these tasks and a
 person's shell doesn't.
 

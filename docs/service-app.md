@@ -21,9 +21,9 @@ flags.
   and `build`, `integration`, and `serve` depend on it. `dev`, after `client:build`, runs
   `scripts/dev.sh`.
 - **`mise.agent.toml`**: the agent profile's `check:client`, which runs `scripts/check/client.sh`,
-  and its `test` depends on `client:build`.
-- **`scripts/check/client.sh`**: the check's client step, the client's `mise run build` and then
-  its own `mise run check`.
+  and a dependency of its `test` on `client:build`.
+- **`scripts/check/client.sh`**: the check's client step, which runs the client's
+  `mise run build`, then its `mise run check`.
 - **`scripts/dev.sh`**: the dev loop, the client's `vite build --watch` beside air.
 - **`.air.toml`**: air's live reload of the service for `dev`, rebuilding and restarting it on
   each Go, JS, and CSS change.
@@ -49,27 +49,27 @@ A program missing from `PATH` or a step that fails exits nonzero naming the step
 left, and what was written stays. Without `--install`, the next steps list these steps; with it,
 only `mise run check` is left, after `git init` under `new`.
 
-## Printed edits
+## When the service differs from the template
 
-An edit to an existing file is made only when the file holds what go-web-sdk-template has at every
-place the edit goes: for the Go wiring, the import declaration, the `Nodes` struct, the
-`defineServer` call in `New`, and `newRouter`'s return; for `mise.toml`, `mise.agent.toml`, and
-the CI workflow, each table or job the edit changes. `mise.toml` must also define neither
-`client:build` nor `dev`, and `mise.agent.toml` no `check:client`; `scripts/check/client.sh`,
-`scripts/dev.sh`, and `.air.toml` are each written only when it doesn't exist. Other differences
-don't block an edit.
+The service is edited all at once or not at all. Every edit is planned before anything is
+written: the client, `internal/app/client.go`, the Go wiring, the configuration edits, the two
+scripts, and `.air.toml`. Only when every edit's conditions hold is anything written; otherwise no
+file is added or changed.
 
-Every edit is planned before anything is written: the client, `internal/app/client.go`, the Go
-wiring, the configuration edits, the two scripts, and `.air.toml`. Only when every edit's
-conditions hold is anything written; otherwise the service is left unedited, with no file added or
-changed.
+An edit to an existing file can be made only when the file has what go-web-sdk-template has at
+every place the edit goes: for the Go wiring, the import declaration, the `Nodes` struct, the
+`defineServer` call in `New`, and `newRouter`'s return; for `mise.toml`, `mise.agent.toml`, and the
+CI workflow, each table or job the edit changes. `mise.toml` must also define neither
+`client:build` nor `dev`, and `mise.agent.toml` must not define `check:client`. A new file,
+`scripts/check/client.sh`, `scripts/dev.sh`, or `.air.toml`, is written only when none exists at
+its path. Other differences don't block an edit.
 
 Under `new`, a copied template that fails these conditions is a bug in it, and the run exits
 nonzero naming the template's version. Under `inject`, a service that fails any of them is left
-unedited, and the run says so and prints every edit, each with its file, its anchor and whether it
-was found, or whether the file exists or already defines what the edit adds, and the text to insert
-or write. It exits 1 naming each difference; `--install` then runs nothing. Bring each difference
-to the template, then run `inject` again.
+unedited. The run says so and prints every edit. Each shows its file, the text to insert or
+write, and either its anchor and whether it was found, or whether the file exists or already
+defines what the edit adds. The run exits 1 naming each difference, and `--install` runs
+nothing. Bring each difference to the template, then run `inject` again.
 
 ## Deploying
 

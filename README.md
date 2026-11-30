@@ -56,17 +56,18 @@ step that fails exits nonzero naming the step and the steps left, and the writte
 
 The written project's tasks:
 
-- `install`: the pinned tools and the packages.
-- `check`: the step scripts in `scripts/check/`, in order: lint, format, type-check, the unit
+- `install` installs the pinned tools and the packages.
+- `check` runs the step scripts in `scripts/check/` in order: lint, format, type-check, the unit
   tier, the build into `dist/`, its size, and the browser tier in the pinned
   chrome-headless-shell, isolated by a network namespace on Linux, not macOS.
-- `build`: the build into `dist/`.
-- `dev` and `preview`: Vite's dev server on the source, and `vite preview` of the build.
-- `currency`: any tool, package, or layer pin behind its latest, holding typescript to
+- `build` builds the app into `dist/`.
+- `dev` serves the source with Vite's dev server, and `preview` serves the build with
+  `vite preview`.
+- `currency` reports any tool, package, or layer pin behind its latest, holding typescript to
   typescript-eslint's range and rolldown to vite's.
 
-`MISE_ENV=agent`, which the project's `.claude/settings.json` sets for Claude Code, adds a
-`check:<step>` task that runs each step alone.
+`MISE_ENV=agent`, which the project's `.claude/settings.json` sets, adds for each step a
+`check:<step>` task that runs it alone.
 
 The written page is web-foundation's application page: a header with the app's title and its
 actions over a main column where the router mounts each view. The header holds two buttons, drawn
@@ -158,7 +159,7 @@ The repository is the Go module `github.com/standards-lab/webappgen` on
 
 ```sh
 mise run install      # the pins, the module's requirements, and the caches below; reads the network
-mise run check        # vet, lint, and the unit and integration tiers; reads no network
+mise run check        # Go, shell, workflow, and context checks, then integration; reads no network
 mise run build        # the CLI into bin/
 mise run integration  # the integration tier alone
 mise run fmt          # gofmt every Go file
@@ -167,13 +168,14 @@ mise run currency     # each Go, tool, package, layer, and action pin trailing; 
 
 `check` runs the step scripts in `scripts/check/` in order. `MISE_ENV=agent` adds a
 `check:<step>` task for each, and `vet`, `test`, and `lint` for the Go step's gates. Only
-`install` installs a missing tool; each names `mise run install` when one is missing.
+`install` installs a missing tool; every other task names `mise run install` when one is missing.
 `mise run install` fills two caches the offline integration tier reads: `scripts/fetch-store.sh`
 writes a project and fetches its packages into `.cache/pnpm-store`, and `scripts/fetch-service.sh`
 puts the service-app kind's pins and the template's requirements in the module cache and installs
-the template's tools. The module builds with `GOWORK=off`. Tests are black-box `_test` packages in
-each package's `test/`, fixtures in `test/testdata/`. golangci-lint's testpackage allows only an
-`export_test.go`, and only to export a clock or probe hook the API can't reach deterministically.
+the template's tools. The module builds with `GOWORK=off`. Tests are black-box `_test` packages
+in each package's `test/`, with fixtures in `test/testdata/`. golangci-lint's testpackage allows
+only an `export_test.go`, and only to export a clock or probe hook the API can't reach
+deterministically.
 
 The root `mise.toml` pins every tool the starter's `internal/starter/files/mise.toml.tmpl` pins,
 each entry as the starter writes it, and air as the service-app kind's `mise.toml` edit pins it; a
