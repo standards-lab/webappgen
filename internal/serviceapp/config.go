@@ -97,7 +97,9 @@ type insertion struct {
 // task, the client's own check, which check depends on too; and a dev
 // task, which runs the client's vite build --watch beside air. [CIFile]'s
 // check and integration jobs gain steps that install the client, its tools
-// and its packages, and build it, before they check or test. [AirFile],
+// and its packages, and build it, before they check or test; the check
+// job also allows unprivileged user namespaces, which the client's browser
+// tier runs its browser in, before it checks. [AirFile],
 // written whole, rebuilds the server into tmp/main on each Go, JS, and CSS
 // change, outside the client's sources, tests, scripts, and node_modules.
 //
@@ -196,8 +198,10 @@ func planCI(dir, clientDir string) (ConfigEdit, string, error) {
 		"      - name: Build the web client\n" +
 		"        run: |\n" +
 		"          " + mise + " run build"
+	browser := "      - name: Allow the browser's network namespace\n" +
+		"        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0"
 	inserts := []insertion{
-		jobSteps("the check job", checkJob, "      - name: mise run check\n", steps),
+		jobSteps("the check job", checkJob, "      - name: mise run check\n", steps+"\n\n"+browser),
 		jobSteps("the integration job", integrationJob, "      - name: go test -tags integration\n", steps),
 	}
 	edit, written := planFile(CIFile, content, nil, inserts)

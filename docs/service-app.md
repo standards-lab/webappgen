@@ -23,7 +23,8 @@ flags.
 - **`.air.toml`**: air's live reload of the service for `dev`, rebuilding and restarting it on
   each Go, JS, and CSS change.
 - **`.github/workflows/ci.yml`**: steps in the check and integration jobs that install the
-  client's tools and packages and build it before they check or test.
+  client's tools and packages and build it before they check or test, and a step in the check job
+  that allows unprivileged user namespaces, which the client's browser tier runs its browser in.
 
 ## Install steps
 
