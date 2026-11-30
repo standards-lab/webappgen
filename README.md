@@ -158,12 +158,13 @@ mise run check     # vet, lint, and the unit and integration tiers; reads no net
 mise run currency  # each Go, tool, package, layer, and action pin trailing; reads the network
 ```
 
-No task but `install` installs a missing tool; each names `mise run install` when one is missing.
+`build` writes `bin/`; `integration` runs its tier alone. Only `install` installs a missing tool;
+each names `mise run install` when one is missing.
 `mise run install` fills two caches the offline integration tier reads: `scripts/fetch-store.sh`
 writes a project and fetches its packages into `.cache/pnpm-store`, and `scripts/fetch-service.sh`
 puts the service-app kind's pins and the template's requirements in the module cache and installs
-the template's tools. The module is built alone, with `GOWORK=off`, never in a workspace a parent
-directory holds. Tests are black-box, in each package's `_test` package: golangci-lint's
+the template's tools. The module builds with `GOWORK=off`, never in a parent directory's
+workspace. Tests are black-box, in each package's `_test` package: golangci-lint's
 testpackage allows only an `export_test.go`, and only to export a clock or probe hook the API can't
 reach deterministically. nolintlint requires every `//nolint` to name its linter and give its
 reason.

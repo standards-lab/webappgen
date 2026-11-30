@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Runs marathon's lint-context and lint-references, both, and exits 1 if either fails or is not on
-# PATH, naming mise run install for a missing one.
+# The check's lints step: marathon's lint-context and lint-references, both, exiting 1 if either
+# fails or is not on PATH, naming mise run install for a missing one.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
+scripts/preflight.sh
 
 failed=0
 
@@ -16,6 +17,8 @@ run_lint() {
   fi
 }
 
+echo "check: lint-context"
 run_lint lint-context
+echo "check: lint-references"
 run_lint lint-references
 exit "$failed"

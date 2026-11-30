@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Run the check's integration step, the integration tier against the built CLI"
+# Runs scripts/check/integration.sh, one step of the check.
+set -euo pipefail
+exec scripts/check/integration.sh "$@"
