@@ -23,8 +23,7 @@ project's tasks, deployment, and the contributor workflow.
   `vite.config.ts`, `public/config.json`, and `.claude/settings.json`, which sets `MISE_ENV=agent`
   for Claude Code). `--install` then runs `mise install` and
   `mise run install` in the project. Its goldens, in `test/testdata/`, are the starter's `README.md`
-  and `mise.toml` templates and its `.claude/settings.json`, as the kind writes them for `my-app`,
-  byte for byte.
+  and `mise.toml` templates as the kind writes them for `my-app`, byte for byte.
 - **Service-app kind** (built): [`internal/serviceapp`](../internal/serviceapp/): `new
   service-app <module> <dir>` copies go-web-sdk-template v0.17.0 with gonew, and `inject
   service-app <service-dir>` takes an existing copy; each writes the client, its Go package,

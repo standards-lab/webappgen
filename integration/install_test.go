@@ -15,6 +15,7 @@ import (
 	"github.com/standards-lab/go-core/process"
 
 	"github.com/standards-lab/webappgen/integration"
+	"github.com/standards-lab/webappgen/internal/project/projecttest"
 )
 
 const checkTimeout = 5 * time.Minute
@@ -42,10 +43,7 @@ func TestNewStandalone_InstallWithoutMise(t *testing.T) {
 
 func offline(t *testing.T) []string {
 	t.Helper()
-	store, err := filepath.Abs(filepath.Join("..", ".cache", "pnpm-store"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	store := projecttest.File(t, ".cache/pnpm-store")
 	return []string{"MISE_OFFLINE=1", "pnpm_config_offline=true", "pnpm_config_store_dir=" + store}
 }
 
@@ -109,8 +107,8 @@ func checkTasks(ctx context.Context, t *testing.T, dir string, env []string) []s
 	var tasks []struct {
 		Name string `json:"name"`
 	}
-	if err := json.Unmarshal([]byte(runIn(ctx, t, dir, env, "mise", "tasks", "ls", "--json")), &tasks); err != nil {
-		t.Fatalf("mise tasks ls --json in %s: %v", dir, err)
+	if err := json.Unmarshal([]byte(runIn(ctx, t, dir, env, "mise", "tasks", "ls", "--hidden", "--json")), &tasks); err != nil {
+		t.Fatalf("mise tasks ls --hidden --json in %s: %v", dir, err)
 	}
 	var names []string
 	for _, task := range tasks {

@@ -443,7 +443,7 @@ func TestNewServiceApp_ServesUnderABase(t *testing.T) {
 
 func testService(ctx context.Context, t *testing.T, dir, client string, env []string) {
 	t.Helper()
-	runIn(ctx, t, dir, append(env, "MISE_ENV=agent"), "mise", "run", "test")
+	runIn(ctx, t, dir, append(slices.Clone(env), "MISE_ENV=agent"), "mise", "run", "test")
 	if _, err := os.Stat(filepath.Join(client, "dist", ".vite", "manifest.json")); err != nil {
 		t.Fatalf("the service's agent mise run test built no client manifest: %v", err)
 	}
