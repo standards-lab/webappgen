@@ -16,9 +16,12 @@ import (
 // The configuration files [EditConfig] edits or writes, slash-separated and
 // relative to the service's root.
 const (
-	MiseFile = "mise.toml"
-	CIFile   = ".github/workflows/ci.yml"
-	AirFile  = ".air.toml"
+	MiseFile        = "mise.toml"
+	AgentFile       = "mise.agent.toml"
+	ClientCheckFile = "scripts/check/client.sh"
+	DevFile         = "scripts/dev.sh"
+	CIFile          = ".github/workflows/ci.yml"
+	AirFile         = ".air.toml"
 )
 
 // AirTool is the pin [EditConfig] adds to the service's mise.toml, air,
@@ -81,44 +84,58 @@ func (e ConfigEdit) Reason() string {
 
 type insertion struct {
 	Insert
-	head, tail string
-	text       string
-	table      bool
+	head, old, tail string
+	text            string
+	table           bool
 }
 
 // EditConfig edits the service in dir, a go-web-sdk-template service with
-// the web client in clientDir, so its tasks build the client and its CI
-// builds it, and writes [AirFile] for its dev loop, returning one
-// [ConfigEdit] for each file in [MiseFile], [CIFile], [AirFile] order.
+// the web client in clientDir, so its check, its tasks, and its CI build
+// the client, and writes the scripts its tasks run and [AirFile] for its
+// dev loop, returning one [ConfigEdit] for each file in [MiseFile],
+// [AgentFile], [ClientCheckFile], [DevFile], [CIFile], [AirFile] order.
+// Every task it adds is a one-line task running a script through bash, as
+// gonew drops the scripts' executable bits.
 //
-// [MiseFile] gains [AirTool], at the start of [tools]; a client:build
+// [MiseFile] gains [AirTool], at the start of [tools]; a check that runs
+// [ClientCheckFile] before the template's scripts/check.sh; a client:build
 // task, the client's mise run build run in its directory with mise -C,
-// which check, test, integration, and serve depend on; a client:check
-// task, the client's own check, which check depends on too; and a dev
-// task, which runs the client's vite build --watch beside air. [CIFile]'s
-// check and integration jobs gain steps that install the client, its tools
-// and its packages, and build it, before they check or test; the check
-// job also allows unprivileged user namespaces, which the client's browser
-// tier runs its browser in, before it checks. [AirFile],
-// written whole, rebuilds the server into tmp/main on each Go, JS, and CSS
-// change, outside the client's sources, tests, scripts, and node_modules.
+// which build, integration, and serve depend on; and a dev task, after
+// client:build, which runs [DevFile]. [AgentFile], the agent profile,
+// gains a check:client task, which runs [ClientCheckFile], and its test
+// task depends on client:build. [ClientCheckFile], written whole, is the
+// check's client step: the client's mise run build, then its mise run
+// check, each run in its directory with mise -C. [DevFile], written whole,
+// runs the client's vite build --watch beside air. [CIFile]'s check and
+// integration jobs gain steps that install the client, its tools and its
+// packages, and build it, before they check or test; the check job also
+// allows unprivileged user namespaces, which the client's browser tier
+// runs its browser in, before it checks. [AirFile], written whole,
+// rebuilds the server into tmp/main on each Go, JS, and CSS change,
+// outside the client's sources, tests, scripts, and node_modules.
 //
 // Each edit's anchors are the text the pinned template holds where the
-// edit goes: the tables it adds a pin or a dependency to and the jobs it
-// adds steps to. A file is edited only when it holds every anchor exactly
-// once, each at the start of a line, and defines none of the tasks the
-// edit adds; [AirFile] only when it doesn't exist. Otherwise the file is
-// left as it is and its edit returned unapplied. It returns an error when
-// a file can't be read or written.
+// edit goes: the tables it adds a pin or a dependency to or whose run it
+// replaces, and the jobs it adds steps to. A file is edited only when it
+// holds every anchor exactly once, each at the start of a line, and
+// defines none of the tasks the edit adds; a file written whole only when
+// it doesn't exist. Otherwise the file is left as it is and its edit
+// returned unapplied. It returns an error when a file can't be read or
+// written.
 func EditConfig(dir, clientDir string) ([]ConfigEdit, error) {
 	var edits []ConfigEdit
-	for _, plan := range []func(string, string) (ConfigEdit, string, error){planMise, planCI, planAir} {
+	for _, plan := range []func(string, string) (ConfigEdit, string, error){
+		planMise, planAgent, planClientCheck, planDev, planCI, planAir,
+	} {
 		edit, content, err := plan(dir, clientDir)
 		if err != nil {
 			return nil, err
 		}
 		if edit.Applied {
 			name := filepath.Join(dir, filepath.FromSlash(edit.Path))
+			if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+				return nil, err
+			}
 			if err := os.WriteFile(name, []byte(content), 0o644); err != nil {
 				return nil, err
 			}
@@ -141,39 +158,58 @@ func planMise(dir, clientDir string) (ConfigEdit, string, error) {
 	if err != nil {
 		return ConfigEdit{}, "", err
 	}
-	quoted := project.ShellQuote(clientDir)
 	tables := []string{
 		"[tasks.\"client:build\"]\n" +
 			"description = " + tomlString("Build the web client in "+clientDir+" with its own mise run build") + "\n" +
-			"run = " + tomlString("mise -C "+quoted+" run build"),
-		"[tasks.\"client:check\"]\n" +
-			"description = " + tomlString("Run the web client's own check in "+clientDir+", after its build") + "\n" +
-			"depends = [\"client:build\"]\n" +
-			"run = " + tomlString("mise -C "+quoted+" run check"),
+			"run = " + tomlString("mise -C "+project.ShellQuote(clientDir)+" run build"),
 		"[tasks.dev]\n" +
-			"description = " + tomlString("Run the dev loop: vite build --watch in "+clientDir+
+			"description = " + tomlString("Run the dev loop, "+DevFile+", after client:build: vite build --watch in "+clientDir+
 			" beside air, which rebuilds and restarts the server on each Go, JS, and CSS change (.air.toml)") + "\n" +
 			"depends = [\"client:build\"]\n" +
-			"run = " + tomlMultiline("set -e\ntrap 'kill 0' EXIT INT TERM\n"+
-			"(mise -C "+quoted+" exec -- pnpm exec vite build --watch) &\nair &\nwait\n"),
+			"run = " + tomlString("bash "+DevFile),
 	}
+	check := "description = " + tomlString("Build the web client in "+clientDir+" and run its own check ("+ClientCheckFile+"), "+
+		"then build, vet, format, fix, tidy, test the unit tier, and lint every module, vetting, fixing, and linting the "+
+		"integration suite too, then run lint-context and lint-references at the project root and, when the project is "+
+		"nested, at the git top level, running the step scripts under scripts/check/ through bash; writes only the client's dist/") + "\n" +
+		"run = [" + tomlString("bash "+ClientCheckFile) + ", " + tomlString("bash scripts/check.sh") + "]"
 	build := `depends = ["client:build"]`
 	inserts := []insertion{
 		tableInsert(toolsTable, AirTool, "add this pin at its start"),
-		tableInsert(checkTable, `depends = ["client:build", "client:check"]`, "add this line after its header"),
-		tableInsert(testTable, build, "add this line after its header"),
+		tableReplace(checkTable, check, "replace its description and run with these lines"),
+		tableInsert(buildTable, build, "add this line after its header"),
 		tableInsert(integrationTable, build, "add this line after its header"),
 		tableInsert(serveTable, build, "add this line after its header"),
 		{Placement: "append these tables to it", Code: strings.Join(tables, "\n\n")},
 	}
+	edit, written := planFile(MiseFile, content, definedTables(content, `[tasks."client:build"]`, "[tasks.dev]"), inserts)
+	return edit, written, nil
+}
+
+func planAgent(dir, clientDir string) (ConfigEdit, string, error) {
+	content, _, err := readConfig(dir, AgentFile)
+	if err != nil {
+		return ConfigEdit{}, "", err
+	}
+	task := "[tasks.\"check:client\"]\n" +
+		"description = " + tomlString("Run the check's client step, the web client's build and then its own check, in "+clientDir) + "\n" +
+		"run = " + tomlString("bash "+ClientCheckFile)
+	inserts := []insertion{
+		tableInsert(agentTestTable, `depends = ["client:build"]`, "add this line after its header"),
+		{Placement: "append this table to it", Code: task},
+	}
+	edit, written := planFile(AgentFile, content, definedTables(content, `[tasks."check:client"]`), inserts)
+	return edit, written, nil
+}
+
+func definedTables(content string, headers ...string) []string {
 	var defined []string
-	for _, header := range []string{`[tasks."client:build"]`, `[tasks."client:check"]`, "[tasks.dev]"} {
+	for _, header := range headers {
 		if hasLine(content, header) {
 			defined = append(defined, header)
 		}
 	}
-	edit, written := planFile(MiseFile, content, defined, inserts)
-	return edit, written, nil
+	return defined
 }
 
 func tableInsert(table, code, placement string) insertion {
@@ -182,6 +218,52 @@ func tableInsert(table, code, placement string) insertion {
 		Anchor: header, Placement: placement, Code: code,
 		head: header + "\n", tail: rest, text: code + "\n", table: true,
 	}
+}
+
+func tableReplace(table, code, placement string) insertion {
+	header, rest, _ := strings.Cut(table, "\n")
+	return insertion{
+		Anchor: header, Placement: placement, Code: code,
+		head: header + "\n", old: rest, text: code + "\n", table: true,
+	}
+}
+
+func planClientCheck(dir, clientDir string) (ConfigEdit, string, error) {
+	mise := "mise -C " + project.ShellQuote(clientDir)
+	return planScript(dir, ClientCheckFile, "#!/usr/bin/env bash\n"+
+		"# The check's client step: the web client's own build, into its dist/, which the service embeds,\n"+
+		"# then the client's own check, each through the client's mise tasks. mise run check runs it\n"+
+		"# before scripts/check.sh.\n"+
+		"set -eu\n"+
+		"cd \"$(dirname \"$0\")/../..\"\n"+
+		mise+" run build\n"+
+		mise+" run check")
+}
+
+func planDev(dir, clientDir string) (ConfigEdit, string, error) {
+	return planScript(dir, DevFile, "#!/usr/bin/env bash\n"+
+		"# The dev loop, which mise run dev runs after building the web client: the client's vite build\n"+
+		"# --watch beside air, which rebuilds and restarts the server on each Go, JS, and CSS change\n"+
+		"# (.air.toml). Interrupting it stops both.\n"+
+		"set -eu\n"+
+		"cd \"$(dirname \"$0\")/..\"\n"+
+		"trap 'kill 0' EXIT INT TERM\n"+
+		"(mise -C "+project.ShellQuote(clientDir)+" exec -- pnpm exec vite build --watch) &\n"+
+		"air &\n"+
+		"wait")
+}
+
+func planScript(dir, name, text string) (ConfigEdit, string, error) {
+	_, exists, err := readConfig(dir, name)
+	if err != nil {
+		return ConfigEdit{}, "", err
+	}
+	var defined []string
+	if exists {
+		defined = []string{name}
+	}
+	edit, written := planFile(name, "", defined, []insertion{{Placement: "write it with this text", Code: text}})
+	return edit, written, nil
 }
 
 func planCI(dir, clientDir string) (ConfigEdit, string, error) {
@@ -217,14 +299,6 @@ func jobSteps(name, job, before, steps string) insertion {
 }
 
 func planAir(dir, clientDir string) (ConfigEdit, string, error) {
-	_, exists, err := readConfig(dir, AirFile)
-	if err != nil {
-		return ConfigEdit{}, "", err
-	}
-	var defined []string
-	if exists {
-		defined = []string{AirFile}
-	}
 	excludes := []string{"tmp", "bin"}
 	for _, sub := range []string{"node_modules", "src", "test", "scripts"} {
 		excludes = append(excludes, path.Join(clientDir, sub))
@@ -232,27 +306,24 @@ func planAir(dir, clientDir string) (ConfigEdit, string, error) {
 	for i, e := range excludes {
 		excludes[i] = tomlString(e)
 	}
-	air := "# The service's live reload under air, which mise run dev runs.\n" +
-		"root = \".\"\n" +
-		"tmp_dir = \"tmp\"\n" +
-		"\n" +
-		"[build]\n" +
-		"bin = \"./tmp/main\"\n" +
-		"cmd = \"go build -o ./tmp/main ./cmd/server\"\n" +
-		"delay = 1000\n" +
-		"exclude_dir = [" + strings.Join(excludes, ", ") + "]\n" +
-		"include_ext = [\"go\", \"js\", \"css\"]\n" +
-		"kill_delay = 500\n" +
-		"send_interrupt = true\n" +
-		"\n" +
-		"[log]\n" +
-		"time = false\n" +
-		"\n" +
-		"[misc]\n" +
-		"clean_on_exit = true"
-	inserts := []insertion{{Placement: "write it with this text", Code: air}}
-	edit, written := planFile(AirFile, "", defined, inserts)
-	return edit, written, nil
+	return planScript(dir, AirFile, "# The service's live reload under air, which mise run dev runs.\n"+
+		"root = \".\"\n"+
+		"tmp_dir = \"tmp\"\n"+
+		"\n"+
+		"[build]\n"+
+		"bin = \"./tmp/main\"\n"+
+		"cmd = \"go build -o ./tmp/main ./cmd/server\"\n"+
+		"delay = 1000\n"+
+		"exclude_dir = ["+strings.Join(excludes, ", ")+"]\n"+
+		"include_ext = [\"go\", \"js\", \"css\"]\n"+
+		"kill_delay = 500\n"+
+		"send_interrupt = true\n"+
+		"\n"+
+		"[log]\n"+
+		"time = false\n"+
+		"\n"+
+		"[misc]\n"+
+		"clean_on_exit = true")
 }
 
 func planFile(name, content string, defined []string, inserts []insertion) (ConfigEdit, string) {
@@ -260,7 +331,7 @@ func planFile(name, content string, defined []string, inserts []insertion) (Conf
 	applied := len(defined) == 0
 	for i := range inserts {
 		in := &inserts[i]
-		in.Found = in.Anchor == "" || countAnchors(content, in.head+in.tail, in.table) == 1
+		in.Found = in.Anchor == "" || countAnchors(content, in.head+in.old+in.tail, in.table) == 1
 		applied = applied && in.Found
 		edit.Inserts = append(edit.Inserts, in.Insert)
 	}
@@ -269,7 +340,7 @@ func planFile(name, content string, defined []string, inserts []insertion) (Conf
 	}
 	for _, in := range inserts {
 		if in.Anchor != "" {
-			content = strings.Replace(content, in.head+in.tail, in.head+in.text+in.tail, 1)
+			content = strings.Replace(content, in.head+in.old+in.tail, in.head+in.text+in.tail, 1)
 			continue
 		}
 		if content != "" && !strings.HasSuffix(content, "\n") {
@@ -319,21 +390,12 @@ func hasLine(content, line string) bool {
 }
 
 func tomlString(s string) string {
-	return `"` + tomlEscape(s, false) + `"`
-}
-
-func tomlMultiline(s string) string {
-	return `"""` + "\n" + tomlEscape(s, true) + `"""`
-}
-
-func tomlEscape(s string, multiline bool) string {
 	var b strings.Builder
+	b.WriteByte('"')
 	for _, r := range s {
 		switch {
 		case r == '"' || r == '\\':
 			b.WriteByte('\\')
-			b.WriteRune(r)
-		case r == '\n' && multiline:
 			b.WriteRune(r)
 		case r < 0x20 || r == 0x7f:
 			fmt.Fprintf(&b, `\u%04X`, r)
@@ -341,6 +403,7 @@ func tomlEscape(s string, multiline bool) string {
 			b.WriteRune(r)
 		}
 	}
+	b.WriteByte('"')
 	return b.String()
 }
 
@@ -382,54 +445,20 @@ func writeConfigLeft(w io.Writer, edits []ConfigEdit, after bool) error {
 }
 
 const toolsTable = `[tools]
-"github:standards-lab/claude-plugins" = { version = "0.22.0", version_prefix = "marathon/v" }
+"github:standards-lab/claude-plugins" = { version = "0.25.0", version_prefix = "marathon/v" }
 go = "1.27.4"
 golangci-lint = "2.15.0"
 jq = "1.8.2"
 `
 
 const checkTable = `[tasks.check]
-description = "Build, vet, format, fix, tidy, test the unit tier, and lint every module, vetting, fixing, and linting the integration suite too, then run lint-context and lint-references at the project root and, when the project is nested, at the git top level; writes nothing"
-run = '''
-set -eu
-export GOWORK=off
-for mod in $GO_MODULES; do
-  echo "check: $mod"
-  cd "$MISE_PROJECT_ROOT/$mod"
-  go build ./...
-  go vet -tags integration ./...
-  unformatted=$(gofmt -l .)
-  if [ -n "$unformatted" ]; then echo "gofmt: unformatted files:"; echo "$unformatted"; exit 1; fi
-  go fix -tags integration -diff ./...
-  go mod tidy -diff
-  go test -race ./...
-  golangci-lint run --build-tags integration ./...
-done
-cd "$MISE_PROJECT_ROOT"
-root=$(pwd -P)
-top=$(git rev-parse --show-toplevel 2>/dev/null || echo "$root")
-fail=0
-for lint in lint-context lint-references; do
-  if ! command -v "$lint" >/dev/null; then
-    echo "FAIL: $lint is not on PATH; run mise install" >&2
-    fail=1
-    continue
-  fi
-  "$lint" || fail=1
-  [ "$top" = "$root" ] || (cd "$top" && "$lint") || fail=1
-done
-exit "$fail"
-'''
+description = "Build, vet, format, fix, tidy, test the unit tier, and lint every module, vetting, fixing, and linting the integration suite too, then run lint-context and lint-references at the project root and, when the project is nested, at the git top level, running the step scripts under scripts/check/ through bash; writes nothing"
+run = "bash scripts/check.sh"
 `
 
-const serveTable = `[tasks.serve]
-description = "Run the service locally"
-run = "go run ./cmd/server"
-`
-
-const testTable = `[tasks.test]
-description = "Run the unit tier"
-run = "go test -race ./..."
+const buildTable = `[tasks.build]
+description = "Build the module's commands into the git-ignored bin/"
+run = "go build -o bin/ ./..."
 `
 
 const integrationTable = `[tasks.integration]
@@ -437,12 +466,22 @@ description = "Run the integration tier against the built service, as a subproce
 run = "go test -race -count=1 -tags integration ./integration/"
 `
 
+const serveTable = `[tasks.serve]
+description = "Run the service locally"
+run = "go run ./cmd/server"
+`
+
+const agentTestTable = `[tasks.test]
+description = "Run the check's test step, the unit tier with the race detector, in every module"
+run = "bash scripts/check/test.sh"
+`
+
 const checkJob = `  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: jdx/mise-action@v5.2.10
+      - uses: jdx/mise-action@v5.4.0
 
       - name: mise run check
         run: mise run check
@@ -454,7 +493,7 @@ const integrationJob = `  integration:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: jdx/mise-action@v5.2.10
+      - uses: jdx/mise-action@v5.4.0
 
       - name: go test -tags integration
         run: go test -race -count=1 -tags integration ./integration/

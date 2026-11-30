@@ -10,7 +10,11 @@ import (
 	"github.com/standards-lab/webappgen/internal/serviceapp"
 )
 
-var configFiles = []string{serviceapp.MiseFile, serviceapp.CIFile, serviceapp.AirFile}
+var configFiles = []string{
+	serviceapp.MiseFile, serviceapp.AgentFile, serviceapp.ClientCheckFile, serviceapp.DevFile, serviceapp.CIFile, serviceapp.AirFile,
+}
+
+var wholeFiles = []string{serviceapp.ClientCheckFile, serviceapp.DevFile, serviceapp.AirFile}
 
 func configFixture(t *testing.T) string {
 	t.Helper()
@@ -23,7 +27,11 @@ func configFixture(t *testing.T) string {
 
 func writeConfig(t *testing.T, dir, name, content string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(content), 0o644); err != nil {
+	file := filepath.Join(dir, filepath.FromSlash(name))
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -67,11 +75,12 @@ func TestEditConfig_QuotesTheClientDir(t *testing.T) {
 	}
 
 	for name, wants := range map[string][]string{
-		serviceapp.MiseFile: {
-			`run = "mise -C 'web/My \"UI\"' run build"`,
-			`(mise -C 'web/My \"UI\"' exec -- pnpm exec vite build --watch) &`,
+		serviceapp.MiseFile: {`run = "mise -C 'web/My \"UI\"' run build"`},
+		serviceapp.ClientCheckFile: {
+			"\nmise -C 'web/My \"UI\"' run build\nmise -C 'web/My \"UI\"' run check\n",
 		},
-		serviceapp.CIFile: {"          mise -C 'web/My \"UI\"' install\n"},
+		serviceapp.DevFile: {"\n(mise -C 'web/My \"UI\"' exec -- pnpm exec vite build --watch) &\n"},
+		serviceapp.CIFile:  {"          mise -C 'web/My \"UI\"' install\n"},
 		serviceapp.AirFile: {
 			`exclude_dir = ["tmp", "bin", "web/My \"UI\"/node_modules", "web/My \"UI\"/src", "web/My \"UI\"/test", "web/My \"UI\"/scripts"]`,
 		},
@@ -98,10 +107,19 @@ func TestEditConfig_LeavesADifferingFile(t *testing.T) {
 			name: "a task's run differs",
 			file: serviceapp.MiseFile,
 			change: func(s string) string {
-				return strings.Replace(s, `run = "go test -race ./..."`, `run = "go test ./..."`, 1)
+				return strings.Replace(s, `run = "go build -o bin/ ./..."`, `run = "go build ./..."`, 1)
 			},
-			missing: []string{"[tasks.test]"},
-			reason:  "lacks [tasks.test] as go-web-sdk-template has it",
+			missing: []string{"[tasks.build]"},
+			reason:  "lacks [tasks.build] as go-web-sdk-template has it",
+		},
+		{
+			name: "the check's run differs",
+			file: serviceapp.MiseFile,
+			change: func(s string) string {
+				return strings.Replace(s, `run = "bash scripts/check.sh"`, `run = ["bash scripts/check.sh"]`, 1)
+			},
+			missing: []string{"[tasks.check]"},
+			reason:  "lacks [tasks.check] as go-web-sdk-template has it",
 		},
 		{
 			name: "a task already depends",
@@ -125,6 +143,42 @@ func TestEditConfig_LeavesADifferingFile(t *testing.T) {
 			change:  func(s string) string { return s + "\n[tasks.dev]\nrun = \"air\"\n" },
 			defined: []string{"[tasks.dev]"},
 			reason:  "already defines [tasks.dev]",
+		},
+		{
+			name: "the agent's test differs",
+			file: serviceapp.AgentFile,
+			change: func(s string) string {
+				return strings.Replace(s, `run = "bash scripts/check/test.sh"`, `run = "go test ./..."`, 1)
+			},
+			missing: []string{"[tasks.test]"},
+			reason:  "lacks [tasks.test] as go-web-sdk-template has it",
+		},
+		{
+			name:    "a check:client task exists",
+			file:    serviceapp.AgentFile,
+			change:  func(s string) string { return s + "\n[tasks.\"check:client\"]\nrun = \"true\"\n" },
+			defined: []string{`[tasks."check:client"]`},
+			reason:  `already defines [tasks."check:client"]`,
+		},
+		{
+			name:    "the agent profile is missing",
+			file:    serviceapp.AgentFile,
+			missing: []string{"[tasks.test]"},
+			reason:  "lacks [tasks.test] as go-web-sdk-template has it",
+		},
+		{
+			name:    "a client step exists",
+			file:    serviceapp.ClientCheckFile,
+			change:  func(string) string { return "#!/usr/bin/env bash\n" },
+			defined: []string{serviceapp.ClientCheckFile},
+			reason:  "exists",
+		},
+		{
+			name:    "a dev script exists",
+			file:    serviceapp.DevFile,
+			change:  func(string) string { return "#!/usr/bin/env bash\n" },
+			defined: []string{serviceapp.DevFile},
+			reason:  "exists",
 		},
 		{
 			name: "a check job differs",
@@ -157,7 +211,7 @@ func TestEditConfig_LeavesADifferingFile(t *testing.T) {
 				}
 			} else {
 				content := ""
-				if tc.file != serviceapp.AirFile {
+				if !slices.Contains(wholeFiles, tc.file) {
 					content = readFile(t, dir, tc.file)
 				}
 				changed := tc.change(content)
@@ -231,8 +285,11 @@ func TestEditConfig_InsertsCarryTheirCode(t *testing.T) {
 	}
 	want := []string{
 		"[tools]: " + serviceapp.AirTool,
-		`[tasks.check]: depends = ["client:build", "client:check"]`,
-		`[tasks.test]: depends = ["client:build"]`,
+		`[tasks.check]: description = "Build the web client in client and run its own check (scripts/check/client.sh), ` +
+			`then build, vet, format, fix, tidy, test the unit tier, and lint every module, vetting, fixing, and linting the ` +
+			`integration suite too, then run lint-context and lint-references at the project root and, when the project is ` +
+			`nested, at the git top level, running the step scripts under scripts/check/ through bash; writes only the client's dist/"`,
+		`[tasks.build]: depends = ["client:build"]`,
 		`[tasks.integration]: depends = ["client:build"]`,
 		`[tasks.serve]: depends = ["client:build"]`,
 		`: [tasks."client:build"]`,

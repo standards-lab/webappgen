@@ -1,0 +1,16 @@
+# The agent profile, read only where MISE_ENV=agent is set: it adds the agent tasks.
+# See architecture/principles/agent-separation.md
+[task_config]
+includes = ["mise-tasks", ".agent/mise-tasks"]
+
+[tasks.test]
+description = "Run the check's test step, the unit tier with the race detector, in every module"
+run = "bash scripts/check/test.sh"
+
+[tasks.vet]
+description = "Run the check's vet step, go vet with the integration suite included, in every module"
+run = "bash scripts/check/vet.sh"
+
+[tasks.lint]
+description = "Run the check's lint step, golangci-lint with the integration suite included, in every module"
+run = "bash scripts/check/lint.sh"

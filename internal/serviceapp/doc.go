@@ -13,9 +13,10 @@
 // client into the service's composition root: the client file it writes,
 // and its edits at the template's anchors, applied all together or left
 // all together; [CheckWire] refuses a service Wire would refuse, before
-// anything is written. [EditConfig] edits the service's mise.toml and CI
-// workflow, each only when it holds the pinned template's text where the
-// edit goes, so its tasks and CI build the client, and writes its
-// .air.toml for the dev loop, never over one that exists. Both leaves'
-// --install runs their install steps with [project.Install].
+// anything is written. [EditConfig] edits the service's mise.toml, agent
+// profile, and CI workflow, each only when it holds the pinned template's
+// text where the edit goes, so its check, tasks, and CI build the client,
+// and writes the check's client step, the dev loop's script, and its
+// .air.toml, never over one that exists. Both leaves' --install runs their
+// install steps with [project.Install].
 package serviceapp

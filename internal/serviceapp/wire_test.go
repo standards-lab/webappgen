@@ -157,8 +157,7 @@ func TestWire_MissingAnchorLeavesEveryEdit(t *testing.T) {
 			want := []serviceapp.Edit{
 				{Path: "internal/app/app.go", Anchor: serviceapp.AnchorImports, Found: true, Code: "\"io/fs\"\n\"net/http\""},
 				{Path: "internal/app/app.go", Anchor: serviceapp.AnchorNodes, Found: true,
-					Code: nodesComment + "\n" +
-						"Dist *graph.Node[fs.FS]\nClient *graph.Node[http.Handler]"},
+					Code: "Dist *graph.Node[fs.FS]\nClient *graph.Node[http.Handler]"},
 				{Path: "internal/app/app.go", Anchor: serviceapp.AnchorNew, Found: true, Code: "defineClient(a.graph, &a.nodes)"},
 				{Path: "internal/app/server.go", Anchor: serviceapp.AnchorRouter, Found: true, Code: "mountClient(router, s, n)"},
 			}
@@ -169,7 +168,6 @@ func TestWire_MissingAnchorLeavesEveryEdit(t *testing.T) {
 			}
 			if tc.anchor == serviceapp.AnchorNodes {
 				want[0].Found = false
-				want[1].Code = "Dist *graph.Node[fs.FS]\nClient *graph.Node[http.Handler]"
 			}
 			if !slices.Equal(got.Left, want) {
 				t.Errorf("Left =\n%+v\nwant\n%+v", got.Left, want)

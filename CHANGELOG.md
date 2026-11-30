@@ -10,6 +10,21 @@ changelog; this one records the CLI's.
 
 ### Changed
 
+- `new service-app` copies go-web-sdk-template v0.17.0, and both `new service-app` and
+  `inject service-app` edit the service as that version has it. The service's `check` runs a new
+  client step, `scripts/check/client.sh` (the client's `mise run build`, then its own
+  `mise run check`), before the template's `scripts/check.sh`, and the agent profile,
+  `mise.agent.toml`, gains `check:client`, which runs that step alone. `client:build` stays a
+  person's task, which `build`, `integration`, and `serve`, and the agent's `test`, depend on;
+  `dev` runs a new `scripts/dev.sh`. Every task added is a one-line task running a script through
+  `bash`, as gonew drops executable bits. The person's `client:check` task is gone. `inject`
+  prints a left edit to `mise.agent.toml` and the two scripts as it does the others.
+- Projects written by `new standalone`, `new service-app`, and `inject service-app` take
+  web-app-sdk v0.3.0, vite 8.4.0, rolldown 1.3.4, eslint 10.16.0, typescript-eslint 8.74.0,
+  @types/node 26.6.11, and chrome-headless-shell 158.0.8127.88. typescript stays at 6.0.3, held to
+  typescript-eslint's peer range, below 6.1.0.
+- webappgen builds with go-core v0.14.0, pins marathon 0.25.0, and runs jdx/mise-action v5.4.0
+  in its workflows.
 - Projects written by `new standalone`, `new service-app`, and `inject service-app` take
   web-tooling v0.2.1, whose `launch()` chooses by platform. On Linux it runs the browser tier's
   browser in a network namespace of its own, so a link or address change on the machine (a Docker

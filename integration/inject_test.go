@@ -297,7 +297,6 @@ func TestInjectServiceApp_LeavesTheEditsOnADifferentRoot(t *testing.T) {
 		"\ninternal/app/app.go, at " + serviceapp.AnchorImports + " (found): add these imports to it\n" +
 		"\t\"io/fs\"\n\t\"net/http\"\n" +
 		"\ninternal/app/app.go, at " + serviceapp.AnchorNodes + " (found): add these fields at the end of it\n" +
-		"\t// The web client (client.go): the build it serves and its handler.\n" +
 		"\tDist *graph.Node[fs.FS]\n\tClient *graph.Node[http.Handler]\n" +
 		"\ninternal/app/app.go, at " + serviceapp.AnchorNew + " (found): insert this call before it\n" +
 		"\tdefineClient(a.graph, &a.nodes)\n" +
@@ -316,7 +315,8 @@ func TestInjectServiceApp_LeavesTheConfigEditsOnDifferingFiles(t *testing.T) {
 	copyTemplate(t, goOffline(t), dir)
 	for name, change := range map[string][2]string{
 		"mise.toml":                {`jq = "1.8.2"`, `jq = "1.8.3"`},
-		".github/workflows/ci.yml": {"jdx/mise-action@v5.2.10", "jdx/mise-action@v5.3.0"},
+		"mise.agent.toml":          {`run = "bash scripts/check/test.sh"`, `run = "go test ./..."`},
+		".github/workflows/ci.yml": {"jdx/mise-action@v5.4.0", "jdx/mise-action@v5.3.0"},
 	} {
 		src := read(t, dir, name)
 		if !strings.Contains(src, change[0]) {
@@ -326,7 +326,7 @@ func TestInjectServiceApp_LeavesTheConfigEditsOnDifferingFiles(t *testing.T) {
 	}
 	must(t, os.WriteFile(filepath.Join(dir, ".air.toml"), []byte("root = \".\"\n"), 0o644))
 	before := map[string]string{}
-	for _, name := range []string{"mise.toml", ".github/workflows/ci.yml", ".air.toml"} {
+	for _, name := range []string{"mise.toml", "mise.agent.toml", ".github/workflows/ci.yml", ".air.toml"} {
 		before[name] = read(t, dir, name)
 	}
 
@@ -337,6 +337,7 @@ func TestInjectServiceApp_LeavesTheConfigEditsOnDifferingFiles(t *testing.T) {
 	}
 	wantErr := "webappgen inject service-app: " +
 		"mise.toml lacks [tools] as go-web-sdk-template has it; " +
+		"mise.agent.toml lacks [tasks.test] as go-web-sdk-template has it; " +
 		".github/workflows/ci.yml lacks the check job, the integration job as go-web-sdk-template has it; " +
 		".air.toml exists: apply the edits printed above by hand, then take the next steps\n"
 	if res.Stderr != wantErr {
@@ -353,11 +354,17 @@ func TestInjectServiceApp_LeavesTheConfigEditsOnDifferingFiles(t *testing.T) {
 	for _, want := range []string{
 		"Edited no mise.toml: it lacks [tools] as go-web-sdk-template has it. Make these edits by hand:\n" +
 			"\nmise.toml, at [tools] (missing): add this pin at its start\n\t" + serviceapp.AirTool + "\n" +
-			"\nmise.toml, at [tasks.check] (found): add this line after its header\n" +
-			"\tdepends = [\"client:build\", \"client:check\"]\n",
+			"\nmise.toml, at [tasks.check] (found): replace its description and run with these lines\n" +
+			"\tdescription = \"Build the web client in client and run its own check (scripts/check/client.sh), then build,",
+		"\trun = [\"bash scripts/check/client.sh\", \"bash scripts/check.sh\"]\n" +
+			"\nmise.toml, at [tasks.build] (found): add this line after its header\n\tdepends = [\"client:build\"]\n",
 		"\nmise.toml: append these tables to it\n\t[tasks.\"client:build\"]\n",
-		"\tdepends = [\"client:build\"]\n\trun = \"mise -C client run check\"\n\n\t[tasks.dev]\n",
-		"\nEdited no .github/workflows/ci.yml: it lacks the check job, the integration job as go-web-sdk-template has it. " +
+		"\trun = \"bash scripts/dev.sh\"\n" +
+			"\nEdited no mise.agent.toml: it lacks [tasks.test] as go-web-sdk-template has it. Make these edits by hand:\n" +
+			"\nmise.agent.toml, at [tasks.test] (missing): add this line after its header\n\tdepends = [\"client:build\"]\n" +
+			"\nmise.agent.toml: append this table to it\n\t[tasks.\"check:client\"]\n",
+		"\trun = \"bash scripts/check/client.sh\"\n" +
+			"\nEdited no .github/workflows/ci.yml: it lacks the check job, the integration job as go-web-sdk-template has it. " +
 			"Make these edits by hand:\n" +
 			"\n.github/workflows/ci.yml, at the check job (missing): insert these steps before its mise run check step\n" +
 			"\t      - name: Install the web client's tools and packages\n",
