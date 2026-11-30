@@ -155,7 +155,7 @@ The repository is the Go module `github.com/standards-lab/webappgen` on
 ```sh
 mise run install   # the pins, the module's requirements, and the caches below; reads the network
 mise run check     # vet, lint, and the unit and integration tiers; reads no network
-mise run currency  # every Go requirement, tool, and action pin behind its latest; reads the network
+mise run currency  # each Go, tool, package, layer, and action pin trailing; reads the network
 ```
 
 No task but `install` installs a missing tool; each names `mise run install` when one is missing.

@@ -95,6 +95,6 @@ description = "Format all Go source"
 run = "gofmt -w ."
 
 [tasks.currency]
-description = "Report the go directive, each direct requirement, mise tool, and action pin behind its latest, exiting nonzero if any"
+description = "Report the go directive, each direct requirement, mise tool, starter package pin and layer tag, and action pin behind its latest, exiting nonzero if any; reads the network"
 run = "scripts/currency.sh"
 quiet = true
