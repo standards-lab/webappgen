@@ -38,6 +38,13 @@ service.
 host and port; no check runs them. `size` is a report, with no budget.
 {{- end}}
 
+The browser tier runs on Linux and macOS alone. On Linux the browser runs in a network namespace
+of its own, which needs util-linux's `unshare`, iproute2's `ip`, and unprivileged user namespaces;
+on Ubuntu, a CI runner included, allow them first with
+`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`. On macOS it runs unisolated, in
+the machine's network, so a network change during a run (Wi-Fi, a VPN) can abort a page's loads.
+See [web-tooling's README](https://github.com/standards-lab/web-tooling#readme).
+
 ## Config
 {{if eq .Kind "service-app"}}
 The service writes the app's config, `{"apiBase": "<URL>"}`, into the shell as its `#app-config`

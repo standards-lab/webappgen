@@ -19,6 +19,13 @@ Only `install` and `currency` read the network. No other task installs a missing
 `mise run install` when one is missing. `dev` and `preview` serve at Vite's default
 host and port; no check runs them. `size` is a report, with no budget.
 
+The browser tier runs on Linux and macOS alone. On Linux the browser runs in a network namespace
+of its own, which needs util-linux's `unshare`, iproute2's `ip`, and unprivileged user namespaces;
+on Ubuntu, a CI runner included, allow them first with
+`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`. On macOS it runs unisolated, in
+the machine's network, so a network change during a run (Wi-Fi, a VPN) can abort a page's loads.
+See [web-tooling's README](https://github.com/standards-lab/web-tooling#readme).
+
 ## Config
 
 `public/config.json` holds the app's config, `{"apiBase": "<URL>"}`: the API the app calls, a URL

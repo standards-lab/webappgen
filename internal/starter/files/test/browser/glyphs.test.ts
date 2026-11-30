@@ -52,7 +52,7 @@ after(async () => {
   await browser?.close();
   await app?.stop();
   await dev?.close();
-  await rm(cacheDir, { recursive: true, force: true });
+  if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
 });
 
 async function glyphs(

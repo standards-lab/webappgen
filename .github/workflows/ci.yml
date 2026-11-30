@@ -1,4 +1,4 @@
-# The check on every push to main and every pull request.
+# The check on every push to main and every pull request, on Linux and on macOS.
 
 name: CI
 
@@ -11,6 +11,22 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: jdx/mise-action@v5.3.0
+
+      - name: mise run install
+        run: mise run install
+
+      - name: Allow the browser's network namespace
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: mise run check
+        run: mise run check
+
+  macos:
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7.0.1
 

@@ -8,6 +8,28 @@ changelog; this one records the CLI's.
 
 ## [Unreleased]
 
+### Changed
+
+- Projects written by `new standalone`, `new service-app`, and `inject service-app` take
+  web-tooling v0.2.1, whose `launch()` chooses by platform. On Linux it runs the browser tier's
+  browser in a network namespace of its own, so a link or address change on the machine (a Docker
+  bridge, Wi-Fi, a VPN) no longer aborts the browser's requests to the tier's loopback servers;
+  the tier there needs `unshare`, `ip`, and unprivileged user namespaces. On macOS the browser
+  runs unisolated, in the machine's network, where a network change during a run can still abort
+  a page's loads. Other platforms are unsupported. The written README says what each platform
+  gets, and the written `mise.toml` keeps its macOS chrome-headless-shell pins.
+- The CI that `new service-app` and `inject service-app` write into the service allows
+  unprivileged user namespaces, with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`,
+  before the check job's `mise run check`, as webappgen's own CI and release workflows now do
+  before theirs.
+- webappgen's CI gains a `macos` job on `macos-latest` that installs and runs the full check, so a
+  written project's check, its browser tier included, is proven on macOS as well as on Linux.
+
+### Fixed
+
+- The written project's `test/browser/glyphs.test.ts` no longer throws in its teardown when its
+  setup fails before it makes Vite's cache directory.
+
 ## [v0.2.1] - 2026-11-23
 
 A patch release: the projects webappgen writes, and its own sources, drop the provenance comments

@@ -28,8 +28,8 @@ importers:
         specifier: 10.0.1
         version: 10.0.1(eslint@10.15.0)
       '@standards-lab/web-tooling':
-        specifier: github:standards-lab/web-tooling#v0.1.0
-        version: https://codeload.github.com/standards-lab/web-tooling/tar.gz/24363f36750fe287250ac8b48310b6e02f22f794
+        specifier: github:standards-lab/web-tooling#v0.2.1
+        version: https://codeload.github.com/standards-lab/web-tooling/tar.gz/b763406d5699d87557dd1614c0902c6031ed13b5
       '@types/node':
         specifier: 26.6.6
         version: 26.6.6
@@ -307,9 +307,9 @@ packages:
       vite:
         optional: true
 
-  '@standards-lab/web-tooling@https://codeload.github.com/standards-lab/web-tooling/tar.gz/24363f36750fe287250ac8b48310b6e02f22f794':
-    resolution: {gitHosted: true, integrity: sha512-D+0nTntEPlGCsjg82qXCVPb0INy38/uyiEbYbewQ+gq7pGSMMd9Mw1BDL2/VbuIQMI17cxXRKnnPZDrvP9eAyg==, tarball: https://codeload.github.com/standards-lab/web-tooling/tar.gz/24363f36750fe287250ac8b48310b6e02f22f794}
-    version: 0.1.0
+  '@standards-lab/web-tooling@https://codeload.github.com/standards-lab/web-tooling/tar.gz/b763406d5699d87557dd1614c0902c6031ed13b5':
+    resolution: {gitHosted: true, integrity: sha512-h7ZJ9RfRmIjeQZgoSCQIGiCAtRrcPHo7pXzWLABwCee6DQTFRNn2Y2Tky+TTBPbxeG+qJUNIdVLFwHwi4uTz1Q==, tarball: https://codeload.github.com/standards-lab/web-tooling/tar.gz/b763406d5699d87557dd1614c0902c6031ed13b5}
+    version: 0.2.1
     hasBin: true
 
   '@tybys/wasm-util@0.10.5':
@@ -1039,7 +1039,7 @@ snapshots:
     optionalDependencies:
       vite: 8.3.8(@types/node@26.6.6)
 
-  '@standards-lab/web-tooling@https://codeload.github.com/standards-lab/web-tooling/tar.gz/24363f36750fe287250ac8b48310b6e02f22f794': {}
+  '@standards-lab/web-tooling@https://codeload.github.com/standards-lab/web-tooling/tar.gz/b763406d5699d87557dd1614c0902c6031ed13b5': {}
 
   '@tybys/wasm-util@0.10.5':
     dependencies:
