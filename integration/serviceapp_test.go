@@ -142,7 +142,7 @@ func TestNewServiceApp_WithoutGo(t *testing.T) {
 		t.Errorf("code = %d, want %d; stderr = %q", res.Code, process.ExitFailure, res.Stderr)
 	}
 	want := "webappgen new service-app: go isn't on PATH: install Go (https://go.dev/dl), then run " +
-		"go run golang.org/x/tools/cmd/gonew@v0.53.0 github.com/standards-lab/go-web-sdk-template/template@v0.16.0 " +
+		"go run golang.org/x/tools/cmd/gonew@v0.53.0 github.com/standards-lab/go-web-sdk-template/template@v0.17.0 " +
 		"example.com/demo " + dir + "\n"
 	if res.Stderr != want {
 		t.Errorf("stderr = %q, want %q", res.Stderr, want)
@@ -166,17 +166,40 @@ func goOffline(t *testing.T) []string {
 }
 
 var writtenClient = []string{
+	".agent",
+	".agent/mise-tasks",
+	".agent/mise-tasks/check",
+	".agent/mise-tasks/check/browser",
+	".agent/mise-tasks/check/eslint",
+	".agent/mise-tasks/check/format",
+	".agent/mise-tasks/check/shell",
+	".agent/mise-tasks/check/size",
+	".agent/mise-tasks/check/types-src",
+	".agent/mise-tasks/check/types-test",
+	".agent/mise-tasks/check/unit",
 	".gitignore",
 	".prettierignore",
 	".prettierrc.json",
 	"README.md",
 	"client.go",
 	"eslint.config.js",
+	"mise-tasks",
+	"mise-tasks/check",
+	"mise.agent.toml",
 	"mise.toml",
 	"package.json",
 	"pnpm-lock.yaml",
 	"pnpm-workspace.yaml",
 	"scripts",
+	"scripts/check",
+	"scripts/check/browser.sh",
+	"scripts/check/eslint.sh",
+	"scripts/check/format.sh",
+	"scripts/check/shell.sh",
+	"scripts/check/size.sh",
+	"scripts/check/types-src.sh",
+	"scripts/check/types-test.sh",
+	"scripts/check/unit.sh",
 	"scripts/currency.sh",
 	"scripts/preflight.sh",
 	"scripts/size.ts",
@@ -242,8 +265,11 @@ func TestNewServiceApp_WritesTheClient(t *testing.T) {
 		}
 	}
 	for name, wants := range map[string][]string{
-		"mise.toml": {serviceapp.AirTool, `run = "mise -C web/My-UI run build"`, `run = "mise -C web/My-UI run check"`,
-			"(mise -C web/My-UI exec -- pnpm exec vite build --watch) &\n"},
+		"mise.toml": {serviceapp.AirTool, `run = "mise -C web/My-UI run build"`,
+			`run = ["bash scripts/check/client.sh", "bash scripts/check.sh"]`, `run = "bash scripts/dev.sh"`},
+		"mise.agent.toml":          {`run = "bash scripts/check/client.sh"`},
+		"scripts/check/client.sh":  {"\nmise -C web/My-UI run build\nmise -C web/My-UI run check\n"},
+		"scripts/dev.sh":           {"\n(mise -C web/My-UI exec -- pnpm exec vite build --watch) &\n"},
 		".github/workflows/ci.yml": {"          mise -C web/My-UI install\n", "          mise -C web/My-UI run build\n"},
 		".air.toml":                {`"web/My-UI/node_modules", "web/My-UI/src", "web/My-UI/test", "web/My-UI/scripts"`},
 	} {
@@ -261,7 +287,9 @@ func TestNewServiceApp_WritesTheClient(t *testing.T) {
 		}
 	}
 	for _, name := range writtenClient {
-		if path.Ext(name) == "" {
+		if info, err := os.Stat(filepath.Join(client, filepath.FromSlash(name))); err != nil {
+			t.Fatal(err)
+		} else if info.IsDir() {
 			continue
 		}
 		content := strings.ReplaceAll(read(t, client, name), "{{ version }}", "")
@@ -293,16 +321,22 @@ func TestNewServiceApp_WritesThenChecks(t *testing.T) {
 		t.Errorf("go.mod = %q, want it to declare module example.com/demo", got)
 	}
 
+	client := filepath.Join(dir, "client")
+	if _, err := os.Stat(filepath.Join(client, ".claude")); !os.IsNotExist(err) {
+		t.Errorf("the client holds .claude/ (stat error = %v), want it to inherit the service root's settings", err)
+	}
+	if got := read(t, dir, ".claude/settings.json"); got != agentSettings {
+		t.Errorf(".claude/settings.json at the service's root = %q, want %q", got, agentSettings)
+	}
+
 	ctx, cancel := context.WithTimeout(t.Context(), checkTimeout)
 	defer cancel()
-	client := filepath.Join(dir, "client")
-	runIn(ctx, t, client, env, "mise", "run", "check")
+	runIn(ctx, t, dir, env, "git", "init", "-q")
+	runIn(ctx, t, dir, env, "mise", "run", "check")
 	if _, err := os.Stat(filepath.Join(client, "dist", ".vite", "manifest.json")); err != nil {
-		t.Fatalf("the client's check built no manifest: %v", err)
+		t.Fatalf("the service's check built no client manifest: %v", err)
 	}
-	must(t, os.RemoveAll(filepath.Join(client, "dist")))
-	testService(ctx, t, dir, client, env)
-	runIn(ctx, t, dir, env, "go", "vet", "./...")
+	wantAgentProfile(ctx, t, client, env, "check:client")
 
 	origin := serve(ctx, t, dir, env)
 	shell := wantShell(t, origin, "/", "/api/")
@@ -386,7 +420,10 @@ func TestNewServiceApp_ServesUnderABase(t *testing.T) {
 	defer cancel()
 	client := filepath.Join(dir, "web", "ui")
 	runIn(ctx, t, client, env, "mise", "run", "install")
-	testService(ctx, t, dir, client, env)
+	runIn(ctx, t, dir, env, "mise", "run", "build")
+	if _, err := os.Stat(filepath.Join(client, "dist", ".vite", "manifest.json")); err != nil {
+		t.Fatalf("the service's mise run build built no client manifest: %v", err)
+	}
 	runIn(ctx, t, dir, env, "go", "vet", "./...")
 
 	origin := serve(ctx, t, dir, env)
@@ -406,20 +443,25 @@ func TestNewServiceApp_ServesUnderABase(t *testing.T) {
 
 func testService(ctx context.Context, t *testing.T, dir, client string, env []string) {
 	t.Helper()
-	runIn(ctx, t, dir, env, "mise", "run", "test")
+	runIn(ctx, t, dir, append(slices.Clone(env), "MISE_ENV=agent"), "mise", "run", "test")
 	if _, err := os.Stat(filepath.Join(client, "dist", ".vite", "manifest.json")); err != nil {
-		t.Fatalf("the service's mise run test built no client manifest: %v", err)
+		t.Fatalf("the service's agent mise run test built no client manifest: %v", err)
 	}
 }
 
-func runIn(ctx context.Context, t *testing.T, dir string, env []string, name string, args ...string) {
+func runIn(ctx context.Context, t *testing.T, dir string, env []string, name string, args ...string) string {
 	t.Helper()
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Dir, cmd.Env = dir, append(os.Environ(), env...)
+	cmd.Dir, cmd.Env = dir, append(withoutMiseEnv(), env...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("%s %s in %s: %v\n%s", name, strings.Join(args, " "), dir, err, out)
 	}
+	return string(out)
+}
+
+func withoutMiseEnv() []string {
+	return slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "MISE_ENV=") })
 }
 
 var readyAddr = regexp.MustCompile(`msg="server ready" addr=(\S+)`)

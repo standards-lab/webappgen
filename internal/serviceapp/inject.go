@@ -28,24 +28,20 @@ import (
 // written. It declares no graph nodes, so it builds nothing and reads no
 // configuration.
 //
-// A valid run writes the client into the --client-dir, as [Command] does,
-// wires it with [Wire], under the module go.mod declares, and edits the
-// service's configuration with [EditConfig]. When every Go anchor is found
-// and every configuration file edited it prints the next steps, the
-// client's mise install and mise run install, run in its directory with
-// mise -C, and the service's mise run check, and exits 0; with --install,
-// it runs the client's two steps itself first, as [Command] runs its
-// install steps, and prints the step left. Otherwise it prints each edit
-// left, then the next steps, the client's two among them, as --install runs
-// nothing, and exits 1. When a Go anchor is missing, the client and
-// its client file are written and no existing Go file is edited, and each
-// Go edit is printed with its file, its anchor, whether the anchor was
-// found, and the code to insert. Each configuration file [EditConfig]
-// leaves as it is is printed with why it was left and each of its
-// insertions: its anchor, whether it was found, where it goes, and its
-// text. When the service's mise.toml was left, the next steps build the
-// client with its mise run build, run in its directory with mise -C, before
-// the service's mise run check.
+// A valid run plans every edit before it writes anything: the client in
+// the --client-dir, as [Command] writes it, its wiring with [PlanWire],
+// under the module go.mod declares, and the service's configuration with
+// [PlanConfig]. When every edit is ready it writes them all, prints the
+// next steps, the client's mise install and mise run install, run in its
+// directory with mise -C, and the service's mise run check, and exits 0;
+// with --install, it runs the client's two steps itself first, as
+// [Command] runs its install steps, and prints the step left. Otherwise
+// the service differs from the pinned template: it writes nothing, neither
+// the client nor any edit, prints that it left the service unedited and
+// every edit, each with its file, its anchor, whether the anchor was found
+// or the file exists or already defines what the edit adds, and the code
+// or text to insert or write, and exits 1, naming each difference; with
+// --install, it runs nothing.
 func InjectCommand(version string) *cli.Command {
 	var o options
 	cmd := &cli.Command{
@@ -61,31 +57,24 @@ func InjectCommand(version string) *cli.Command {
 			if err != nil {
 				return err
 			}
-			var left []string
-			if len(wiring.Left) > 0 {
-				if err := writeLeft(inv.Stdout, wiring); err != nil {
-					return err
-				}
-				left = append(left, "the service lacks "+strings.Join(missingAnchors(wiring), ", ")+", where the client is wired in")
+			if wiring.Ready() && config.Ready() {
+				return o.installThenWriteNextSteps(ctx, inv, false)
 			}
-			if err := writeConfigLeft(inv.Stdout, config, len(wiring.Left) > 0); err != nil {
+			if err := writeLeft(inv.Stdout, wiring, config); err != nil {
 				return err
 			}
-			for _, e := range config {
-				if !e.Applied {
+			var left []string
+			if missing := missingAnchors(wiring); len(missing) > 0 {
+				left = append(left, "the service lacks "+strings.Join(missing, ", ")+", where the client is wired in")
+			}
+			for _, e := range config.Edits {
+				if !e.Ready {
 					left = append(left, e.Path+" "+e.Reason())
 				}
 			}
-			if len(left) == 0 {
-				return o.installThenWriteNextSteps(ctx, inv, config, false)
-			}
-			if _, err := io.WriteString(inv.Stdout, "\n"); err != nil {
-				return err
-			}
-			if err := o.writeNextSteps(inv.Stdout, config, o.installSteps(false)); err != nil {
-				return err
-			}
-			return fmt.Errorf("%s: apply the edits printed above by hand, then take the next steps", strings.Join(left, "; "))
+			_, version, _ := strings.Cut(TemplatePin, "@")
+			return fmt.Errorf("%s: left the service unedited: bring each to go-web-sdk-template %s, then run webappgen inject service-app again",
+				strings.Join(left, "; "), version)
 		},
 	}
 	o.define(cmd, "then run mise install and mise run install in the client")
@@ -155,19 +144,52 @@ var placements = map[string]string{
 	AnchorRouter:  "insert this call before it",
 }
 
-func writeLeft(w io.Writer, wiring Wiring) error {
+func writeLeft(w io.Writer, wiring Wiring, config Config) error {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Wrote %s, but edited no other file: a wiring anchor is missing. Make these edits by hand:\n", wiring.Client)
-	for _, e := range wiring.Left {
-		found := "found"
-		if !e.Found {
-			found = "missing"
+	_, version, _ := strings.Cut(TemplatePin, "@")
+	fmt.Fprintf(&b, "Left the service unedited: it differs from go-web-sdk-template %s. "+
+		"These are the edits inject service-app makes to its files, besides writing the client and %s:\n", version, wiring.Client)
+	for _, e := range wiring.Edits {
+		writeEdit(&b, e.Path+", at "+e.Anchor+" ("+found(e.Found)+")", placements[e.Anchor], e.Code)
+	}
+	for _, e := range config.Edits {
+		var state []string
+		for _, d := range e.Defined {
+			if d == e.Path {
+				state = append(state, "exists")
+			} else {
+				state = append(state, "already defines "+d)
+			}
 		}
-		fmt.Fprintf(&b, "\n%s, at %s (%s): %s\n", e.Path, e.Anchor, found, placements[e.Anchor])
-		for line := range strings.SplitSeq(e.Code, "\n") {
-			fmt.Fprintf(&b, "\t%s\n", line)
+		for _, in := range e.Inserts {
+			where := e.Path
+			switch {
+			case in.Anchor != "":
+				where += ", at " + in.Anchor + " (" + found(in.Found) + ")"
+			case len(state) > 0:
+				where += " (" + strings.Join(state, ", ") + ")"
+			}
+			writeEdit(&b, where, in.Placement, in.Code)
 		}
 	}
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+func found(ok bool) string {
+	if ok {
+		return "found"
+	}
+	return "missing"
+}
+
+func writeEdit(b *strings.Builder, where, placement, code string) {
+	fmt.Fprintf(b, "\n%s: %s\n", where, placement)
+	for line := range strings.SplitSeq(code, "\n") {
+		if line == "" {
+			b.WriteString("\n")
+			continue
+		}
+		fmt.Fprintf(b, "\t%s\n", line)
+	}
 }

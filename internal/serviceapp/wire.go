@@ -20,11 +20,11 @@ import (
 )
 
 // AppDir is the service's composition root, the go-web-sdk-template
-// package [Wire] writes the client file into and edits, slash-separated and
+// package [PlanWire] plans the client file in and edits, slash-separated and
 // relative to the service's root.
 const AppDir = "internal/app"
 
-// ClientFile is the file [Wire] writes into [AppDir].
+// ClientFile is the file [Wiring.Write] writes into [AppDir].
 const ClientFile = "client.go"
 
 //go:embed wiring/client.go.tmpl
@@ -37,7 +37,7 @@ var (
 	clientImports = []string{"fs", "http", "strings", "graph", "web"}
 )
 
-// The anchors [Wire] places its edits against, as [Edit.Anchor] names them.
+// The anchors [PlanWire] places its edits against, as [Edit.Anchor] names them.
 const (
 	AnchorImports = "the import declaration"
 	AnchorNodes   = "type Nodes struct"
@@ -45,7 +45,7 @@ const (
 	AnchorRouter  = "return router, nil in newRouter"
 )
 
-// WireOptions are the client [Wire] wires into a service.
+// WireOptions are the client [PlanWire] plans the wiring of.
 type WireOptions struct {
 	// Base is the absolute path the client is served under, as
 	// [standalone.ParseBase] returns it.
@@ -60,7 +60,7 @@ type WireOptions struct {
 	ClientDir string
 }
 
-// Edit is one insertion [Wire] makes in an existing Go file of the
+// Edit is one insertion [PlanWire] plans in an existing Go file of the
 // service's composition root.
 type Edit struct {
 	// Path is the file, slash-separated and relative to the service's root.
@@ -76,38 +76,61 @@ type Edit struct {
 	Code string
 }
 
-// Wiring is what [Wire] did.
+// Wiring is the client file and the edits [PlanWire] plans, which
+// [Wiring.Write] writes.
 type Wiring struct {
-	// Client is the client file written, slash-separated and relative to
-	// the service's root.
+	// Client is the client file, slash-separated and relative to the
+	// service's root.
 	Client string
-	// Applied are the edits made, every one when each anchor was found.
-	Applied []Edit
-	// Left are the edits not made, every one when any anchor was missing.
-	Left []Edit
+	// Edits are the insertions into the existing files, each marked with
+	// whether its anchor was found.
+	Edits []Edit
+
+	appDir string
+	files  map[string][]byte
 }
 
-// Wire wires the web client in opts.ClientDir into the go-web-sdk-template
-// service in dir, whose module is module. It writes [ClientFile] into
-// [AppDir]: the dist and client graph nodes, the build of the client's Go
-// package and go-web-sdk's web.NewClient over it, with the options' base,
-// title, and API base as constants, and mountClient, which mounts the
-// handler as the router's not-found handler at base / and as a handler
-// module at the base without its trailing slash otherwise.
+// Ready reports whether every edit's anchor was found, so [Wiring.Write]
+// writes the client file and makes every edit.
+func (w Wiring) Ready() bool {
+	return !slices.ContainsFunc(w.Edits, func(e Edit) bool { return !e.Found })
+}
+
+// Write writes the client file and every edited file. It returns an
+// error, writing nothing, when the wiring isn't [Wiring.Ready].
+func (w Wiring) Write() error {
+	if !w.Ready() {
+		return fmt.Errorf("%s lacks a wiring anchor: wire the client by hand", AppDir)
+	}
+	for _, name := range slices.Sorted(maps.Keys(w.files)) {
+		if err := os.WriteFile(filepath.Join(w.appDir, name), w.files[name], 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// PlanWire plans the wiring of the web client in opts.ClientDir into the
+// go-web-sdk-template service in dir, whose module is module, writing
+// nothing. The client file it plans is [ClientFile] in [AppDir]: the dist
+// and client graph nodes, the build of the client's Go package and
+// go-web-sdk's web.NewClient over it, with the options' base, title, and
+// API base as constants, and mountClient, which mounts the handler as the
+// router's not-found handler at base / and as a handler module at the base
+// without its trailing slash otherwise.
 //
-// It then edits the existing files at four anchors, by byte offset into
-// their go/parser parse, and formats each with go/format, so every comment
-// stays in place: Nodes gains Dist and Client, the import declaration
-// io/fs and net/http when it lacks them, New calls defineClient before
-// defineServer, and newRouter calls mountClient before it returns the
-// router. When any anchor is missing it edits no existing file and returns
-// every edit in [Wiring.Left], each marked with whether its anchor was
-// found.
+// Its edits go into the existing files at four anchors, by byte offset
+// into their go/parser parse, and format each with go/format, so every
+// comment stays in place: Nodes gains Dist and Client, the import
+// declaration io/fs and net/http when it lacks them, New calls
+// defineClient before defineServer, and newRouter calls mountClient before
+// it returns the router. Each edit is marked with whether its anchor was
+// found; when any is missing, the wiring isn't [Wiring.Ready].
 //
-// It returns an error, writing nothing, when [AppDir] holds no Go file,
-// already holds [ClientFile], or declares an identifier the client file
-// declares, or Nodes already has a Dist or Client field.
-func Wire(dir, module string, opts WireOptions) (Wiring, error) {
+// It returns an error when [AppDir] holds no Go file, already holds
+// [ClientFile], or declares an identifier the client file declares, or
+// Nodes already has a Dist or Client field.
+func PlanWire(dir, module string, opts WireOptions) (Wiring, error) {
 	p, err := prepare(dir)
 	if err != nil {
 		return Wiring{}, err
@@ -116,30 +139,22 @@ func Wire(dir, module string, opts WireOptions) (Wiring, error) {
 	if err != nil {
 		return Wiring{}, err
 	}
-	appDir := filepath.Join(dir, filepath.FromSlash(AppDir))
-	if err := os.WriteFile(filepath.Join(appDir, ClientFile), source, 0o644); err != nil {
-		return Wiring{}, err
+	w := Wiring{
+		Client: path.Join(AppDir, ClientFile),
+		appDir: filepath.Join(dir, filepath.FromSlash(AppDir)),
+		files:  map[string][]byte{ClientFile: source},
 	}
-	for _, name := range slices.Sorted(maps.Keys(p.edited)) {
-		if err := os.WriteFile(filepath.Join(appDir, name), p.edited[name], 0o644); err != nil {
-			return Wiring{}, err
-		}
-	}
-	result := Wiring{Client: path.Join(AppDir, ClientFile)}
+	maps.Copy(w.files, p.edited)
 	for _, e := range p.edits {
-		if p.edited != nil {
-			result.Applied = append(result.Applied, e.Edit)
-		} else {
-			result.Left = append(result.Left, e.Edit)
-		}
+		w.Edits = append(w.Edits, e.Edit)
 	}
-	return result, nil
+	return w, nil
 }
 
-// CheckWire returns the error [Wire] would refuse the service in dir with,
-// writing nothing, so a caller refuses the service before it writes the
-// client's own files. It returns nil when Wire would write the client
-// file, whether or not every anchor is found.
+// CheckWire returns the error [PlanWire] would refuse the service in dir
+// with, so a caller refuses the service before it plans anything else. It
+// returns nil when PlanWire would plan the client file, whether or not
+// every anchor is found.
 func CheckWire(dir string) error {
 	_, err := prepare(dir)
 	return err

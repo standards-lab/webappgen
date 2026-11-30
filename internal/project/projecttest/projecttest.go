@@ -9,12 +9,13 @@ import (
 	"testing"
 )
 
-// CheckTracked fails t unless fsys, a tree embedded from dir, a directory
-// relative to the test's package, holds exactly the files git tracks
-// there: no file a working copy leaves beside them, such as node_modules
-// or a build in dist, and none the commit lacks. It also fails a path with
-// a node_modules or dist element even when git tracks it. It runs git, so
-// it needs the repository's checkout.
+// CheckTracked fails t unless fsys, a tree embedded from dir, a
+// slash-separated directory from the module's root, such as
+// "internal/starter/files", holds exactly the files git tracks there: no
+// file a working copy leaves beside them, such as node_modules or a build
+// in dist, and none the commit lacks. It also fails a path with a
+// node_modules or dist element even when git tracks it. It runs git, so it
+// needs the repository's checkout.
 func CheckTracked(t *testing.T, fsys fs.FS, dir string) {
 	t.Helper()
 	var embedded []string
@@ -33,7 +34,9 @@ func CheckTracked(t *testing.T, fsys fs.FS, dir string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := exec.Command("git", "ls-files", "-z", "--", dir).Output()
+	git := exec.Command("git", "ls-files", "-z", "--", dir)
+	git.Dir = moduleRoot(t)
+	out, err := git.Output()
 	if err != nil {
 		t.Fatalf("git ls-files %s: %v", dir, err)
 	}

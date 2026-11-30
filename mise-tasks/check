@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Run every check: build, vet, gofmt, fix, tidy, the unit tier, and golangci-lint, then shellcheck, actionlint, lint-context and lint-references, and the integration tier, in that order, stopping at the first failure, running the step scripts under scripts/check/; reads no network; writes nothing"
+# The one check: the step scripts in order.
+# See README.md
+set -euo pipefail
+cd "$(dirname "$0")/.."
+scripts/check/go.sh
+scripts/check/shell.sh
+scripts/check/workflows.sh
+scripts/check/lints.sh
+scripts/check/integration.sh

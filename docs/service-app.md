@@ -16,15 +16,23 @@ flags.
 - **`internal/app/client.go`**: the client's graph nodes, `NewClient` over the client's build
   with the base, title, and API base as constants, and the mount of its handler under the base.
   `internal/app/app.go` and `internal/app/server.go` gain the calls that define and mount it.
-- **`mise.toml`**: the air pin, and three tasks. `client:build` runs the client's
-  `mise run build`, and `check`, `test`, `integration`, and `serve` depend on it. `client:check`
-  runs the client's own check, and `check` depends on it too. `dev` runs the client's
-  `vite build --watch` beside air.
+- **`mise.toml`**: the air pin, a `check` that runs `scripts/check/client.sh` before the
+  template's `scripts/check.sh`, and two tasks. `client:build` runs the client's `mise run build`,
+  and `build`, `integration`, and `serve` depend on it. `dev`, after `client:build`, runs
+  `scripts/dev.sh`.
+- **`mise.agent.toml`**: the agent profile's `check:client`, which runs `scripts/check/client.sh`,
+  and a dependency of its `test` on `client:build`.
+- **`scripts/check/client.sh`**: the check's client step, which runs the client's
+  `mise run build`, then its `mise run check`.
+- **`scripts/dev.sh`**: the dev loop, the client's `vite build --watch` beside air.
 - **`.air.toml`**: air's live reload of the service for `dev`, rebuilding and restarting it on
   each Go, JS, and CSS change.
 - **`.github/workflows/ci.yml`**: steps in the check and integration jobs that install the
   client's tools and packages and build it before they check or test, and a step in the check job
   that allows unprivileged user namespaces, which the client's browser tier runs its browser in.
+
+Each task the service gains is a one-line task that runs a script through `bash`, as gonew drops
+the scripts' executable bits.
 
 ## Install steps
 
@@ -41,22 +49,27 @@ A program missing from `PATH` or a step that fails exits nonzero naming the step
 left, and what was written stays. Without `--install`, the next steps list these steps; with it,
 only `mise run check` is left, after `git init` under `new`.
 
-## Printed edits
+## When the service differs from the template
 
-An edit to an existing file is made only when the file holds what go-web-sdk-template has at every
-place the edit goes: for the Go wiring, the import declaration, the `Nodes` struct, the
-`defineServer` call in `New`, and `newRouter`'s return; for `mise.toml` and the CI workflow, each
-table or job the edit changes. `mise.toml` must also define none of `client:build`,
-`client:check`, and `dev`, and `.air.toml` is written only when none exists. Other differences
-don't block an edit. The Go edits are made all together or left all together, and each
-configuration file is edited whole or left whole.
+The service is edited all at once or not at all. Every edit is planned before anything is
+written: the client, `internal/app/client.go`, the Go wiring, the configuration edits, the two
+scripts, and `.air.toml`. Only when every edit's conditions hold is anything written; otherwise no
+file is added or changed.
+
+An edit to an existing file can be made only when the file has what go-web-sdk-template has at
+every place the edit goes: for the Go wiring, the import declaration, the `Nodes` struct, the
+`defineServer` call in `New`, and `newRouter`'s return; for `mise.toml`, `mise.agent.toml`, and the
+CI workflow, each table or job the edit changes. `mise.toml` must also define neither
+`client:build` nor `dev`, and `mise.agent.toml` must not define `check:client`. A new file,
+`scripts/check/client.sh`, `scripts/dev.sh`, or `.air.toml`, is written only when none exists at
+its path. Other differences don't block an edit.
 
 Under `new`, a copied template that fails these conditions is a bug in it, and the run exits
-nonzero naming the template's version. Under `inject`, a service that fails them keeps that file as
-it is, and the run prints each edit left, with its file, its anchor, whether the anchor was found,
-and the text to insert, then the next steps, and exits 1; `--install` then runs nothing. When
-`mise.toml` is left, the next steps build the client with `mise -C <client-dir> run build` before
-`mise run check`.
+nonzero naming the template's version. Under `inject`, a service that fails any of them is left
+unedited. The run says so and prints every edit. Each shows its file, the text to insert or
+write, and either its anchor and whether it was found, or whether the file exists or already
+defines what the edit adds. The run exits 1 naming each difference, and `--install` runs
+nothing. Bring each difference to the template, then run `inject` again.
 
 ## Deploying
 

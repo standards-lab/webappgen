@@ -20,8 +20,10 @@ var files embed.FS
 
 // Files is the standalone kind's own tree, rooted at its own top, which
 // [Command] lays over [starter.Files]: the page, with its <base href>; the
-// Vite config, at the same base; and public/config.json, which the app
-// reads its API's address from. Its templates read [Values].
+// Vite config, at the same base; public/config.json, which the app reads
+// its API's address from; and .claude/settings.json, whose env sets
+// MISE_ENV=agent so Claude Code's mise loads the agent profile. Its
+// templates read [Values].
 var Files fs.FS = mustSub(files, "files")
 
 func mustSub(fsys fs.FS, dir string) fs.FS {

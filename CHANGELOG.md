@@ -8,22 +8,66 @@ changelog; this one records the CLI's.
 
 ## [Unreleased]
 
-### Changed
+## [v0.3.0] - 2026-11-30
 
-- Projects written by `new standalone`, `new service-app`, and `inject service-app` take
-  web-tooling v0.2.1, whose `launch()` chooses by platform. On Linux it runs the browser tier's
-  browser in a network namespace of its own, so a link or address change on the machine (a Docker
-  bridge, Wi-Fi, a VPN) no longer aborts the browser's requests to the tier's loopback servers;
-  the tier there needs `unshare`, `ip`, and unprivileged user namespaces. On macOS the browser
-  runs unisolated, in the machine's network, where a network change during a run can still abort
-  a page's loads. Other platforms are unsupported. The written README says what each platform
-  gets, and the written `mise.toml` keeps its macOS chrome-headless-shell pins.
-- The CI that `new service-app` and `inject service-app` write into the service allows
-  unprivileged user namespaces, with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`,
-  before the check job's `mise run check`, as webappgen's own CI and release workflows now do
-  before theirs.
+The written project takes the agent layout: a person runs one `check`, a file task running the
+step scripts in `scripts/check/`, and under `MISE_ENV=agent` an agent also has a `check:<step>`
+task for each step. A standalone project's `.claude/settings.json` sets `MISE_ENV=agent` for
+Claude Code. The service-app kind moves to go-web-sdk-template v0.17.0, whose check runs the
+client as a step of its own. Every starter pin is at its latest, typescript held, and web-tooling
+v0.2.1 runs the browser tier on Linux and macOS.
+
+### Added
+
+- `new standalone` writes `.claude/settings.json`, holding only `MISE_ENV=agent` in its `env`, so
+  Claude Code's mise loads the agent profile and a person's doesn't. A `service-app` client gets
+  none; it inherits the settings at the service's root.
+- `mise run currency` reports each starter package pin and layer tag behind its latest, with the
+  written project's typescript and rolldown holds.
 - webappgen's CI gains a `macos` job on `macos-latest` that installs and runs the full check, so a
   written project's check, its browser tier included, is proven on macOS as well as on Linux.
+
+### Changed
+
+- A project written by `new standalone`, `new service-app`, or `inject service-app` takes the
+  agent layout. Its `check` is a file task, `mise-tasks/check`, running the step scripts in
+  `scripts/check/` in order (ESLint, Prettier, shellcheck, the source and test type-checks, the
+  unit tier, the build, its size, and the browser tier) and stopping at the first failure. Under
+  `MISE_ENV=agent`, `mise.agent.toml` adds each step as a `check:<step>` task from
+  `.agent/mise-tasks/check/`. The `lint`, `types`, `test:unit`, `size`, and `test:browser` tasks
+  and the hidden `preflight` are gone; `build` and `dev` run `scripts/preflight.sh` first.
+  `.gitignore` lists `.agent/state/`, and ESLint, Prettier, and the test type-check cover
+  `.agent/`. Every file under `mise-tasks/` and `.agent/mise-tasks/` is written executable.
+- `new service-app` copies go-web-sdk-template v0.17.0, and both `new service-app` and
+  `inject service-app` edit the service as that version has it. The service's `check` runs a new
+  client step, `scripts/check/client.sh` (the client's `mise run build`, then its
+  `mise run check`), before the template's `scripts/check.sh`, and the agent profile,
+  `mise.agent.toml`, gains `check:client`, which runs that step alone. `client:build` stays a
+  person's task, which `build`, `integration`, `serve`, and the agent's `test` depend on; `dev`
+  runs a new `scripts/dev.sh`. Every task added is a one-line task running a script through
+  `bash`, as gonew drops executable bits. The `client:check` task is gone.
+- `inject service-app` leaves a service that differs from go-web-sdk-template v0.17.0 unedited.
+  When any edit's anchor is missing, or a file it would write exists, it writes nothing, neither
+  the client nor any edit; it prints every edit with its file and exits 1. v0.2.x edited each file
+  that matched and wrote the client.
+- The CI that `new service-app` and `inject service-app` write into the service allows
+  unprivileged user namespaces before the check job's `mise run check`, with
+  `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
+- Written projects take web-tooling v0.2.1, whose `launch()` chooses by platform. On Linux it runs
+  the browser tier's browser in a network namespace of its own, so a link or address change on the
+  machine (a Docker bridge, Wi-Fi, a VPN) no longer aborts the browser's requests to the tier's
+  loopback servers; the tier there needs `unshare`, `ip`, and unprivileged user namespaces. On
+  macOS the browser runs unisolated, in the machine's network, where a network change during a run
+  can still abort a page's loads. Other platforms are unsupported. The written README says what
+  each platform gets.
+- Written projects take web-app-sdk v0.3.0, vite 8.4.0, rolldown 1.3.4, eslint 10.16.0,
+  typescript-eslint 8.74.0, @types/node 26.6.11, and chrome-headless-shell 158.0.8127.88.
+  typescript stays at 6.0.3, held to typescript-eslint's peer range, below 6.1.0.
+- webappgen builds with go-core v0.14.0, pins marathon 0.25.0, and runs jdx/mise-action v5.4.0
+  in its workflows, which allow unprivileged user namespaces before they check. Its own tasks take
+  the agent layout: `mise run check` is a file task running the step scripts in `scripts/check/`,
+  and `MISE_ENV=agent` adds a `check:<step>` task for each and the `vet`, `test`, and `lint`
+  gates. Its unit tests sit in each package's `test/`.
 
 ### Fixed
 
@@ -110,7 +154,8 @@ copied file; the spike is archived and never a dependency. The module depends on
   on amd64 and arm64, and publishes `webappgen-vX.Y.Z-<os>-<arch>.tar.gz` archives and their
   `SHA256SUMS` on the GitHub release, so `mise use github:standards-lab/webappgen` installs it.
 
-[Unreleased]: https://github.com/standards-lab/webappgen/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/standards-lab/webappgen/compare/v0.3.0...HEAD
+[v0.3.0]: https://github.com/standards-lab/webappgen/compare/v0.2.1...v0.3.0
 [v0.2.1]: https://github.com/standards-lab/webappgen/compare/v0.2.0...v0.2.1
 [v0.2.0]: https://github.com/standards-lab/webappgen/compare/v0.1.0...v0.2.0
 [v0.1.0]: https://github.com/standards-lab/webappgen/releases/tag/v0.1.0

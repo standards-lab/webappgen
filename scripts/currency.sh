@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Prints `<where>: <item> <pin> -> <latest>` for the go directive's minor and any toolchain line,
-# each direct Go requirement, each module the service-app kind pins, each mise tool, and each
-# GitHub Actions pin behind its latest, and exits 1 if any; prints nothing when all are current.
-# Reads the network and writes nothing; diagnostics go to stderr.
+# each direct Go requirement, each module the service-app kind pins, each mise tool, each of the
+# starter's package pins and layer tags, and each GitHub Actions pin behind its latest, and exits 1
+# if any; prints nothing when all are current. Reads the network and writes only a scratch
+# directory it removes; diagnostics go to stderr.
 #
 # Each scan captures its command's output in a variable before reading it, so under set -e a scan
 # command that fails (a go list missing a go.sum entry) fails currency instead of reporting
@@ -11,8 +12,11 @@
 # pins, its template and gonew's x/tools, are read from their constants by scripts/service-pins.sh
 # and checked against their modules' latest. The mise tools include the starter's shared pins, so
 # a tool reported here trails in a written project too; mise runs at error level, as it warns on
-# every run that a GitHub release has no assets. Each workflow's actions, the release workflow's
-# included, are checked against their repositories' latest releases.
+# every run that a GitHub release has no assets. The starter's package pins and layer tags are
+# checked by the starter's own scripts/currency.sh, with its holds, in a project the CLI writes to
+# a scratch directory; its mise lines repeat the shared pins checked here, so only its package.json
+# lines are kept, and a failure of that script fails currency. Each workflow's actions, the
+# release workflow's included, are checked against their repositories' latest releases.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOWORK=off
@@ -49,6 +53,16 @@ while read -r line; do
   [[ -z $line ]] || report "mise.toml: $line"
 done <<<"$outdated"
 
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+go run ./cmd/webappgen new standalone "$work/project" >/dev/null
+starter_status=0
+starter=$(MISE_TRUSTED_CONFIG_PATHS="$work/project" "$work/project/scripts/currency.sh") ||
+  starter_status=$?
+while read -r line; do
+  [[ $line != "package.json: "* ]] || report "internal/starter/files/${line/package.json:/package.json.tmpl:}"
+done <<<"$starter"
+
 uses=$(grep -ho 'uses: *[^ ]*@[^ ]*' .github/workflows/*.yml | sed 's/uses: *//' | sort -u)
 while read -r action; do
   [[ -n $action ]] || continue
@@ -61,3 +75,4 @@ if [[ -n $trailing ]]; then
   printf '%s' "$trailing"
   exit 1
 fi
+exit "$starter_status"

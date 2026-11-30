@@ -51,28 +51,33 @@ directory, and prints the steps left to run. Its flags:
 | `--api-base URL` | `/api/` | the URL of the API the app calls, written to its `public/config.json` |
 | `--install` | off | run `mise install` and `mise run install` in the project, leaving `mise run check` |
 
-`--install` reads the network: it installs the project's pinned tools and its packages from
-`pnpm-lock.yaml`, naming each step and its output on stderr. A missing mise or a step that fails
-exits nonzero naming the step and the steps left, and the written project stays.
+`--install` reads the network, naming each step and its output on stderr. A missing mise or a
+step that fails exits nonzero naming the step and the steps left, and the written project stays.
 
-The written project's `mise run check` lints, type-checks, runs the unit tier, builds into
-`dist/`, reports the build's size, and runs the browser tier in the pinned chrome-headless-shell,
-isolated by a network namespace on Linux, not macOS. `mise run dev` serves its source with Vite's
-dev server, and `mise run preview` builds and serves `dist/` with `vite preview`, each at Vite's
-default host and port under the `--base` path; the check runs neither.
-`mise run currency` reports any tool, package, or layer pin behind its latest; it holds typescript
-to typescript-eslint's range and rolldown to vite's.
+The written project's tasks:
 
-The written page is web-foundation's application page, laid out by its `layout.css`: a header
-with the app's title and its actions, and a main column where the router mounts each view. The
-header holds two buttons, drawn with web-icons' glyphs:
+- `install` installs the pinned tools and the packages.
+- `check` runs the step scripts in `scripts/check/` in order: lint, format, type-check, the unit
+  tier, the build into `dist/`, its size, and the browser tier in the pinned
+  chrome-headless-shell, isolated by a network namespace on Linux, not macOS.
+- `build` builds the app into `dist/`.
+- `dev` serves the source with Vite's dev server, and `preview` serves the build with
+  `vite preview`.
+- `currency` reports any tool, package, or layer pin behind its latest, holding typescript to
+  typescript-eslint's range and rolldown to vite's.
+
+`MISE_ENV=agent`, which the project's `.claude/settings.json` sets, adds for each step a
+`check:<step>` task that runs it alone.
+
+The written page is web-foundation's application page: a header with the app's title and its
+actions over a main column where the router mounts each view. The header holds two buttons, drawn
+with web-icons' glyphs:
 
 - **Help**, on the ? key, opens a dialog listing the page's keyboard shortcuts
   (web-components' `sl-shortcuts`).
-- **Settings**, on the S key, opens a dialog to choose the color profile (zen, github,
-  catppuccin, or everforest), the space profile (regular or compact), and the type profile (mono
-  or sans) (web-components' `sl-settings`). A choice applies and is stored at once, and the stored
-  choice applies before first paint on every later visit.
+- **Settings**, on the S key, opens a dialog to choose the color, space, and type profiles
+  (web-components' `sl-settings`). A choice applies and is stored at once, and the stored choice
+  applies before first paint on every later visit.
 
 Each dialog closes on its Close button or Escape. The page ignores ? and S inside a text field.
 The written project's own `README.md` documents its tasks, its config, deploying it, and how it is
@@ -117,16 +122,17 @@ Each prints the steps left, `inject`'s from `mise -C client install`. Both take 
 | `--client-dir path` | `client` | the client's directory in the service |
 | `--install` | off | run the install steps, leaving `mise run check` |
 
-Each writes the client, its Go package, `internal/app/client.go`, and `.air.toml`, and edits the
-service's wiring to serve the client and its `mise.toml` and CI to build it. A service that
-differs from the template where an edit goes keeps that file: `inject` prints the edits left,
-then the next steps, and exits 1, running no install step.
+Each writes the client, its Go package, `internal/app/client.go`, two scripts, and `.air.toml`,
+and edits the service's wiring, tasks, and CI to serve and build the client. A service that
+differs from the template where any edit goes is left unedited: `inject` writes nothing, prints
+every edit, and exits 1, running no install step.
 [docs/service-app.md](docs/service-app.md) details each file and the printed edits.
 
 In the service, `mise run check` builds and checks the client, then checks the service;
 `mise run serve` builds the client, then runs the service; and `mise run dev` builds the client,
 then rebuilds it on each change with `vite build --watch` while air rebuilds and restarts the
-service.
+service. Under `MISE_ENV=agent`, which the service's `.claude/settings.json` sets, `check:client`
+runs the client's step alone.
 
 ## Deploy a service app
 
@@ -139,13 +145,12 @@ built file.
 
 - **CLI**: `version`, `new` with one leaf per kind of app, and `inject` with one leaf per kind
   that installs into an existing project; usage errors name the fix.
-- **Standalone kind**: `new standalone <dir>` with `--name`, `--title`, `--base`, `--api-base`,
-  and `--install`.
+- **Standalone kind**: `new standalone <dir>`, with the flags above.
 - **Service-app kind**: `new service-app <module> <dir>` and `inject service-app <service-dir>`,
-  with `--name`, `--title`, `--base`, `--api-base`, `--client-dir`, and `--install`.
+  with the flags above.
 - **Written project**: the application page with Help and Settings, a home and a not-found
-  view, its config read from `config.json` or `#app-config`, its own `README.md`, and a check
-  that runs the unit and browser tiers on the build.
+  view, its config read from `config.json` or `#app-config`, its own `README.md`, a check of step
+  scripts with unit and browser tiers, and a `check:<step>` task per step under `MISE_ENV=agent`.
 
 ## Contributing
 
@@ -153,20 +158,24 @@ The repository is the Go module `github.com/standards-lab/webappgen` on
 [go-cli-sdk](https://github.com/standards-lab/go-cli-sdk). Every tool is pinned in `mise.toml`:
 
 ```sh
-mise run install   # the pins, the module's requirements, and the caches below; reads the network
-mise run check     # vet, lint, and the unit and integration tiers; reads no network
-mise run currency  # every Go requirement, tool, and action pin behind its latest; reads the network
+mise run install      # the pins, the module's requirements, and the caches below; reads the network
+mise run check        # Go, shell, workflow, and context checks, then integration; reads no network
+mise run build        # the CLI into bin/
+mise run integration  # the integration tier alone
+mise run fmt          # gofmt every Go file
+mise run currency     # each Go, tool, package, layer, and action pin trailing; reads the network
 ```
 
-No task but `install` installs a missing tool; each names `mise run install` when one is missing.
+`check` runs the step scripts in `scripts/check/` in order. `MISE_ENV=agent` adds a
+`check:<step>` task for each, and `vet`, `test`, and `lint` for the Go step's gates. Only
+`install` installs a missing tool; every other task names `mise run install` when one is missing.
 `mise run install` fills two caches the offline integration tier reads: `scripts/fetch-store.sh`
 writes a project and fetches its packages into `.cache/pnpm-store`, and `scripts/fetch-service.sh`
 puts the service-app kind's pins and the template's requirements in the module cache and installs
-the template's tools. The module is built alone, with `GOWORK=off`, never in a workspace a parent
-directory holds. Tests are black-box, in each package's `_test` package: golangci-lint's
-testpackage allows only an `export_test.go`, and only to export a clock or probe hook the API can't
-reach deterministically. nolintlint requires every `//nolint` to name its linter and give its
-reason.
+the template's tools. The module builds with `GOWORK=off`. Tests are black-box `_test` packages
+in each package's `test/`, with fixtures in `test/testdata/`. golangci-lint's testpackage allows
+only an `export_test.go`, and only to export a clock or probe hook the API can't reach
+deterministically.
 
 The root `mise.toml` pins every tool the starter's `internal/starter/files/mise.toml.tmpl` pins,
 each entry as the starter writes it, and air as the service-app kind's `mise.toml` edit pins it; a
@@ -180,8 +189,7 @@ and packs the four binaries with `scripts/pack.sh`, which a clone at the tag als
 (`scripts/pack.sh vX.Y.Z <outdir>`) and which refuses any binary whose version isn't the tag. It
 creates the release as a draft from the tag's `CHANGELOG.md` section, attaches every archive and
 `SHA256SUMS`, and only then publishes it, so a release appears only whole: a failed upload leaves
-a draft. Runs for one tag are serialized and never cancelled, and each action is pinned by its
-exact release tag, which `mise run currency` compares with the action's latest release.
+a draft.
 
 ## License
 

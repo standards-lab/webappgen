@@ -1,6 +1,6 @@
 // The lint the check runs: the recommended rules over the code, a description on every ESLint and
-// TypeScript directive, the browser's globals in src/, and node's in the config, the scripts, and
-// the tests.
+// TypeScript directive, the browser's globals in src/, and node's in the config, the scripts, the
+// tests, and the agent area.
 
 import comments from "@eslint-community/eslint-plugin-eslint-comments";
 import js from "@eslint/js";
@@ -11,7 +11,7 @@ import tseslint from "typescript-eslint";
 const code = ["**/*.js", "**/*.ts"];
 
 export default defineConfig([
-  globalIgnores(["dist/"]),
+  globalIgnores(["dist/", ".agent/state/"]),
   { files: code, extends: [js.configs.recommended, tseslint.configs.recommended] },
   {
     files: code,
@@ -31,7 +31,7 @@ export default defineConfig([
   },
   { files: code, languageOptions: { globals: globals.browser } },
   {
-    files: ["test/**", "scripts/**", "*.config.js", "*.config.ts"],
+    files: ["test/**", "scripts/**", ".agent/**", "*.config.js", "*.config.ts"],
     languageOptions: { globals: globals.node },
   },
 ]);

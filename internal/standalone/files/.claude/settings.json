@@ -1,0 +1,5 @@
+{
+  "env": {
+    "MISE_ENV": "agent"
+  }
+}

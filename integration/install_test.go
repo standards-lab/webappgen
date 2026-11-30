@@ -4,8 +4,8 @@ package integration_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,6 +15,7 @@ import (
 	"github.com/standards-lab/go-core/process"
 
 	"github.com/standards-lab/webappgen/integration"
+	"github.com/standards-lab/webappgen/internal/project/projecttest"
 )
 
 const checkTimeout = 5 * time.Minute
@@ -42,10 +43,7 @@ func TestNewStandalone_InstallWithoutMise(t *testing.T) {
 
 func offline(t *testing.T) []string {
 	t.Helper()
-	store, err := filepath.Abs(filepath.Join("..", ".cache", "pnpm-store"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	store := projecttest.File(t, ".cache/pnpm-store")
 	return []string{"MISE_OFFLINE=1", "pnpm_config_offline=true", "pnpm_config_store_dir=" + store}
 }
 
@@ -72,13 +70,52 @@ func TestNewStandalone_InstallThenCheck(t *testing.T) {
 		}
 	}
 
+	if got := read(t, dir, ".claude/settings.json"); got != agentSettings {
+		t.Errorf(".claude/settings.json = %q, want %q", got, agentSettings)
+	}
+
 	ctx, cancel := context.WithTimeout(t.Context(), checkTimeout)
 	defer cancel()
-	check := exec.CommandContext(ctx, "mise", "run", "check")
-	check.Dir, check.Env = dir, append(os.Environ(), env...)
-	out, err := check.CombinedOutput()
-	if err != nil {
-		t.Fatalf("mise run check in the written project: %v\n%s", err, out)
-	}
+	out := runIn(ctx, t, dir, env, "mise", "run", "check")
 	t.Logf("$ mise run check\n%s", out)
+	wantAgentProfile(ctx, t, dir, env)
+}
+
+const agentSettings = "{\n  \"env\": {\n    \"MISE_ENV\": \"agent\"\n  }\n}\n"
+
+var checkSteps = []string{
+	"check:browser", "check:eslint", "check:format", "check:shell",
+	"check:size", "check:types-src", "check:types-test", "check:unit",
+}
+
+func wantAgentProfile(ctx context.Context, t *testing.T, dir string, env []string, inherited ...string) {
+	t.Helper()
+	if got := checkTasks(ctx, t, dir, env); got != nil {
+		t.Errorf("mise tasks without MISE_ENV lists %q, want no check:<step>", got)
+	}
+	agent := append(slices.Clone(env), "MISE_ENV=agent")
+	got := slices.DeleteFunc(checkTasks(ctx, t, dir, agent), func(name string) bool { return slices.Contains(inherited, name) })
+	if !slices.Equal(got, checkSteps) {
+		t.Errorf("mise tasks under MISE_ENV=agent lists %q, want %q", got, checkSteps)
+	}
+	out := runIn(ctx, t, dir, agent, "mise", "run", "check:eslint")
+	t.Logf("$ MISE_ENV=agent mise run check:eslint\n%s", out)
+}
+
+func checkTasks(ctx context.Context, t *testing.T, dir string, env []string) []string {
+	t.Helper()
+	var tasks []struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal([]byte(runIn(ctx, t, dir, env, "mise", "tasks", "ls", "--hidden", "--json")), &tasks); err != nil {
+		t.Fatalf("mise tasks ls --hidden --json in %s: %v", dir, err)
+	}
+	var names []string
+	for _, task := range tasks {
+		if strings.HasPrefix(task.Name, "check:") {
+			names = append(names, task.Name)
+		}
+	}
+	slices.Sort(names)
+	return names
 }
