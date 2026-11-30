@@ -19,7 +19,7 @@ import (
 )
 
 func TestServicePins_FindsEveryPin(t *testing.T) {
-	out, err := exec.Command("bash", "../../scripts/service-pins.sh").Output()
+	out, err := exec.Command("bash", projecttest.File(t, "scripts/service-pins.sh")).Output()
 	if err != nil {
 		t.Fatalf("scripts/service-pins.sh: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestParseClientDir_Refuses(t *testing.T) {
 }
 
 func TestFiles_Tracked(t *testing.T) {
-	projecttest.CheckTracked(t, serviceapp.Files, "files")
+	projecttest.CheckTracked(t, serviceapp.Files, "internal/serviceapp/files")
 }
 
 func TestPackageName(t *testing.T) {

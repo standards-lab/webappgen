@@ -15,7 +15,7 @@ import (
 )
 
 func TestFiles_Tracked(t *testing.T) {
-	projecttest.CheckTracked(t, starter.Files, "files")
+	projecttest.CheckTracked(t, starter.Files, "internal/starter/files")
 }
 
 func toolPins(config string) map[string]string {
@@ -45,7 +45,7 @@ func TestFiles_PinsTheCLIsTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := os.ReadFile(filepath.Join("..", "..", "mise.toml"))
+	root, err := os.ReadFile(projecttest.File(t, "mise.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

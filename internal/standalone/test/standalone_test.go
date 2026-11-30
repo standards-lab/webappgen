@@ -13,7 +13,7 @@ import (
 )
 
 func TestFiles_Tracked(t *testing.T) {
-	projecttest.CheckTracked(t, standalone.Files, "files")
+	projecttest.CheckTracked(t, standalone.Files, "internal/standalone/files")
 }
 
 func TestParseBase_Accepts(t *testing.T) {

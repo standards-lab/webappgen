@@ -163,11 +163,10 @@ each names `mise run install` when one is missing.
 `mise run install` fills two caches the offline integration tier reads: `scripts/fetch-store.sh`
 writes a project and fetches its packages into `.cache/pnpm-store`, and `scripts/fetch-service.sh`
 puts the service-app kind's pins and the template's requirements in the module cache and installs
-the template's tools. The module builds with `GOWORK=off`, never in a parent directory's
-workspace. Tests are black-box, in each package's `_test` package: golangci-lint's
-testpackage allows only an `export_test.go`, and only to export a clock or probe hook the API can't
-reach deterministically. nolintlint requires every `//nolint` to name its linter and give its
-reason.
+the template's tools. The module builds with `GOWORK=off`. Tests are black-box `_test` packages in
+each package's `test/`, fixtures in `test/testdata/`. golangci-lint's testpackage allows only an
+`export_test.go`, and only to export a clock or probe hook the API can't reach deterministically.
+nolintlint requires every `//nolint` to name its linter and give its reason.
 
 The root `mise.toml` pins every tool the starter's `internal/starter/files/mise.toml.tmpl` pins,
 each entry as the starter writes it, and air as the service-app kind's `mise.toml` edit pins it; a

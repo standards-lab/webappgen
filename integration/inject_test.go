@@ -13,6 +13,7 @@ import (
 	"github.com/standards-lab/go-core/process"
 
 	"github.com/standards-lab/webappgen/integration"
+	"github.com/standards-lab/webappgen/internal/project/projecttest"
 	"github.com/standards-lab/webappgen/internal/serviceapp"
 )
 
@@ -39,7 +40,7 @@ func TestInjectServiceApp_Help(t *testing.T) {
 
 func fixtureService(t *testing.T, dir string) {
 	t.Helper()
-	if err := os.CopyFS(dir, os.DirFS(filepath.Join("..", "internal", "serviceapp", "testdata", "wire", "template"))); err != nil {
+	if err := os.CopyFS(dir, os.DirFS(projecttest.File(t, "internal/serviceapp/test/testdata/wire/template"))); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/demo\n\ngo 1.27\n"), 0o644); err != nil {
