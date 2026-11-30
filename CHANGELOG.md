@@ -8,6 +8,12 @@ changelog; this one records the CLI's.
 
 ## [Unreleased]
 
+### Added
+
+- `new standalone` writes `.claude/settings.json` at the project's root, holding only
+  `MISE_ENV=agent` in its `env`, so Claude Code's mise loads the agent profile and a person's
+  doesn't. A `service-app` client gets none; it inherits the settings at the service's root.
+
 ### Changed
 
 - A project written by `new standalone`, `new service-app`, or `inject service-app` takes the

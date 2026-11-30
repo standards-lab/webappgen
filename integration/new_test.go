@@ -144,6 +144,8 @@ var written = []string{
 	".agent/mise-tasks/check/types-src",
 	".agent/mise-tasks/check/types-test",
 	".agent/mise-tasks/check/unit",
+	".claude",
+	".claude/settings.json",
 	".gitignore",
 	".prettierignore",
 	".prettierrc.json",

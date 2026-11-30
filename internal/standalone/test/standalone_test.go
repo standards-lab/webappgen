@@ -3,6 +3,7 @@ package standalone_test
 import (
 	"bytes"
 	"os"
+	"path"
 	"path/filepath"
 	"testing"
 
@@ -65,23 +66,24 @@ func TestParseBase_Refuses(t *testing.T) {
 	}
 }
 
-func TestFiles_WriteTheREADMEAndMiseTomlAsGolden(t *testing.T) {
+func TestFiles_WriteTheREADMEMiseTomlAndClaudeSettingsAsGolden(t *testing.T) {
 	dir := t.TempDir()
 	values := standalone.Values{Name: "my-app", Title: "my-app", Base: "/", APIBase: "/api/", Version: "(devel)"}
 	if err := project.Write(dir, values, starter.Files, standalone.Files); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"README.md", "mise.toml"} {
-		got, err := os.ReadFile(filepath.Join(dir, name))
+	for _, name := range []string{"README.md", "mise.toml", ".claude/settings.json"} {
+		got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, err := os.ReadFile(filepath.Join("testdata", name+".golden"))
+		golden := path.Base(name) + ".golden"
+		want, err := os.ReadFile(filepath.Join("testdata", golden))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if !bytes.Equal(got, want) {
-			t.Errorf("%s isn't byte for byte testdata/%s.golden:\n%s", name, name, got)
+			t.Errorf("%s isn't byte for byte testdata/%s:\n%s", name, golden, got)
 		}
 	}
 }

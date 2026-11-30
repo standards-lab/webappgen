@@ -321,14 +321,22 @@ func TestNewServiceApp_WritesThenChecks(t *testing.T) {
 		t.Errorf("go.mod = %q, want it to declare module example.com/demo", got)
 	}
 
+	client := filepath.Join(dir, "client")
+	if _, err := os.Stat(filepath.Join(client, ".claude")); !os.IsNotExist(err) {
+		t.Errorf("the client holds .claude/ (stat error = %v), want it to inherit the service root's settings", err)
+	}
+	if got := read(t, dir, ".claude/settings.json"); got != agentSettings {
+		t.Errorf(".claude/settings.json at the service's root = %q, want %q", got, agentSettings)
+	}
+
 	ctx, cancel := context.WithTimeout(t.Context(), checkTimeout)
 	defer cancel()
-	client := filepath.Join(dir, "client")
 	runIn(ctx, t, dir, env, "git", "init", "-q")
 	runIn(ctx, t, dir, env, "mise", "run", "check")
 	if _, err := os.Stat(filepath.Join(client, "dist", ".vite", "manifest.json")); err != nil {
 		t.Fatalf("the service's check built no client manifest: %v", err)
 	}
+	wantAgentProfile(ctx, t, client, env, "check:client")
 
 	origin := serve(ctx, t, dir, env)
 	shell := wantShell(t, origin, "/", "/api/")
@@ -441,14 +449,19 @@ func testService(ctx context.Context, t *testing.T, dir, client string, env []st
 	}
 }
 
-func runIn(ctx context.Context, t *testing.T, dir string, env []string, name string, args ...string) {
+func runIn(ctx context.Context, t *testing.T, dir string, env []string, name string, args ...string) string {
 	t.Helper()
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Dir, cmd.Env = dir, append(os.Environ(), env...)
+	cmd.Dir, cmd.Env = dir, append(withoutMiseEnv(), env...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("%s %s in %s: %v\n%s", name, strings.Join(args, " "), dir, err, out)
 	}
+	return string(out)
+}
+
+func withoutMiseEnv() []string {
+	return slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "MISE_ENV=") })
 }
 
 var readyAddr = regexp.MustCompile(`msg="server ready" addr=(\S+)`)
