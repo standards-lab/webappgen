@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -134,12 +133,26 @@ func TestNewStandalone_UsageErrors(t *testing.T) {
 }
 
 var written = []string{
+	".agent",
+	".agent/mise-tasks",
+	".agent/mise-tasks/check",
+	".agent/mise-tasks/check/browser",
+	".agent/mise-tasks/check/eslint",
+	".agent/mise-tasks/check/format",
+	".agent/mise-tasks/check/shell",
+	".agent/mise-tasks/check/size",
+	".agent/mise-tasks/check/types-src",
+	".agent/mise-tasks/check/types-test",
+	".agent/mise-tasks/check/unit",
 	".gitignore",
 	".prettierignore",
 	".prettierrc.json",
 	"README.md",
 	"eslint.config.js",
 	"index.html",
+	"mise-tasks",
+	"mise-tasks/check",
+	"mise.agent.toml",
 	"mise.toml",
 	"package.json",
 	"pnpm-lock.yaml",
@@ -147,6 +160,15 @@ var written = []string{
 	"public",
 	"public/config.json",
 	"scripts",
+	"scripts/check",
+	"scripts/check/browser.sh",
+	"scripts/check/eslint.sh",
+	"scripts/check/format.sh",
+	"scripts/check/shell.sh",
+	"scripts/check/size.sh",
+	"scripts/check/types-src.sh",
+	"scripts/check/types-test.sh",
+	"scripts/check/unit.sh",
 	"scripts/currency.sh",
 	"scripts/preflight.sh",
 	"scripts/size.ts",
@@ -269,7 +291,9 @@ func TestNewStandalone_Writes(t *testing.T) {
 				}
 			}
 			for _, name := range written {
-				if path.Ext(name) == "" {
+				if info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(name))); err != nil {
+					t.Fatal(err)
+				} else if info.IsDir() {
 					continue
 				}
 				content := strings.ReplaceAll(read(t, dir, name), "{{ version }}", "")
@@ -277,12 +301,14 @@ func TestNewStandalone_Writes(t *testing.T) {
 					t.Errorf("%s holds an unrendered {{", name)
 				}
 			}
-			info, err := os.Stat(filepath.Join(dir, "scripts", "preflight.sh"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if info.Mode().Perm()&0o111 == 0 {
-				t.Errorf("scripts/preflight.sh mode = %v, want it executable", info.Mode())
+			for _, name := range []string{"scripts/preflight.sh", "scripts/check/eslint.sh", "mise-tasks/check", ".agent/mise-tasks/check/eslint"} {
+				info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(name)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if info.Mode().Perm()&0o111 == 0 {
+					t.Errorf("%s mode = %v, want it executable", name, info.Mode())
+				}
 			}
 		})
 	}

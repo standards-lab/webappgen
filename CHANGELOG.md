@@ -10,6 +10,15 @@ changelog; this one records the CLI's.
 
 ### Changed
 
+- A project written by `new standalone`, `new service-app`, or `inject service-app` takes the
+  agent layout. Its `check` is a file task, `mise-tasks/check`, running the step scripts in
+  `scripts/check/` in order (ESLint, format, shell, the source and test type-checks, unit, the
+  build, size, browser) and stopping at the first failure. Under `MISE_ENV=agent`,
+  `mise.agent.toml` adds each step as a `check:<step>` task from `.agent/mise-tasks/check/`. The
+  `lint`, `types`, `test:unit`, `size`, and `test:browser` tasks and the hidden `preflight` are
+  gone; `build` and `dev` run `scripts/preflight.sh` first. `.gitignore` lists `.agent/state/`,
+  and the test type-check, ESLint, and Prettier cover `.agent/`. webappgen writes every file
+  under `mise-tasks/` and `.agent/mise-tasks/` executable.
 - `new service-app` copies go-web-sdk-template v0.17.0, and both `new service-app` and
   `inject service-app` edit the service as that version has it. The service's `check` runs a new
   client step, `scripts/check/client.sh` (the client's `mise run build`, then its own

@@ -26,8 +26,8 @@ mise run currency  # report every tool, package, and layer pin behind its latest
 
 Only `install` and `currency` read the network. No other task installs a missing tool; each names
 {{- if eq .Kind "service-app"}}
-`mise run install` when one is missing. `size` is a report, with no budget. The check needs no Go:
-its browser tier serves the build behind the shell `NewClient` renders.
+`mise run install` when one is missing. The check's size step is a report, with no budget. The
+check needs no Go: its browser tier serves the build behind the shell `NewClient` renders.
 
 The client has no dev server or preview of its own: the service serves it. In the service's root,
 `mise run serve` builds the client, then runs the service, and `mise run dev` builds the client,
@@ -35,8 +35,12 @@ then rebuilds it on each change with `vite build --watch` while air rebuilds and
 service.
 {{- else}}
 `mise run install` when one is missing. `dev` and `preview` serve at Vite's default
-host and port; no check runs them. `size` is a report, with no budget.
+host and port; no check runs them. The check's size step is a report, with no budget.
 {{- end}}
+
+`check` runs the step scripts in `scripts/check/` in order, stopping at the first failure. Under
+`MISE_ENV=agent`, `mise.agent.toml` adds each step as a `check:<step>` task from
+`.agent/mise-tasks/`.
 
 The browser tier runs on Linux and macOS alone. On Linux the browser runs in a network namespace
 of its own, which needs util-linux's `unshare`, iproute2's `ip`, and unprivileged user namespaces;

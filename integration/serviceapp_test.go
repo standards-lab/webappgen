@@ -166,17 +166,40 @@ func goOffline(t *testing.T) []string {
 }
 
 var writtenClient = []string{
+	".agent",
+	".agent/mise-tasks",
+	".agent/mise-tasks/check",
+	".agent/mise-tasks/check/browser",
+	".agent/mise-tasks/check/eslint",
+	".agent/mise-tasks/check/format",
+	".agent/mise-tasks/check/shell",
+	".agent/mise-tasks/check/size",
+	".agent/mise-tasks/check/types-src",
+	".agent/mise-tasks/check/types-test",
+	".agent/mise-tasks/check/unit",
 	".gitignore",
 	".prettierignore",
 	".prettierrc.json",
 	"README.md",
 	"client.go",
 	"eslint.config.js",
+	"mise-tasks",
+	"mise-tasks/check",
+	"mise.agent.toml",
 	"mise.toml",
 	"package.json",
 	"pnpm-lock.yaml",
 	"pnpm-workspace.yaml",
 	"scripts",
+	"scripts/check",
+	"scripts/check/browser.sh",
+	"scripts/check/eslint.sh",
+	"scripts/check/format.sh",
+	"scripts/check/shell.sh",
+	"scripts/check/size.sh",
+	"scripts/check/types-src.sh",
+	"scripts/check/types-test.sh",
+	"scripts/check/unit.sh",
 	"scripts/currency.sh",
 	"scripts/preflight.sh",
 	"scripts/size.ts",
@@ -264,7 +287,9 @@ func TestNewServiceApp_WritesTheClient(t *testing.T) {
 		}
 	}
 	for _, name := range writtenClient {
-		if path.Ext(name) == "" {
+		if info, err := os.Stat(filepath.Join(client, filepath.FromSlash(name))); err != nil {
+			t.Fatal(err)
+		} else if info.IsDir() {
 			continue
 		}
 		content := strings.ReplaceAll(read(t, client, name), "{{ version }}", "")

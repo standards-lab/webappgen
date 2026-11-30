@@ -17,7 +17,11 @@ mise run currency  # report every tool, package, and layer pin behind its latest
 
 Only `install` and `currency` read the network. No other task installs a missing tool; each names
 `mise run install` when one is missing. `dev` and `preview` serve at Vite's default
-host and port; no check runs them. `size` is a report, with no budget.
+host and port; no check runs them. The check's size step is a report, with no budget.
+
+`check` runs the step scripts in `scripts/check/` in order, stopping at the first failure. Under
+`MISE_ENV=agent`, `mise.agent.toml` adds each step as a `check:<step>` task from
+`.agent/mise-tasks/`.
 
 The browser tier runs on Linux and macOS alone. On Linux the browser runs in a network namespace
 of its own, which needs util-linux's `unshare`, iproute2's `ip`, and unprivileged user namespaces;

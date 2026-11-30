@@ -109,15 +109,34 @@ func TestWrite_RendersTemplatesAndCopiesTheRest(t *testing.T) {
 func TestWrite_Modes(t *testing.T) {
 	dir := t.TempDir()
 	layer := fstest.MapFS{
-		"scripts/preflight.sh": {Data: []byte("#!/bin/sh\n"), Mode: 0o644},
-		"scripts/size.ts":      {Data: []byte("\n"), Mode: 0o755},
+		"scripts/preflight.sh":              {Data: []byte("#!/bin/sh\n"), Mode: 0o644},
+		"scripts/check/eslint.sh":           {Data: []byte("#!/bin/sh\n")},
+		"scripts/size.ts":                   {Data: []byte("\n"), Mode: 0o755},
+		"mise-tasks/check":                  {Data: []byte("#!/bin/sh\n")},
+		"mise-tasks/release.tmpl":           {Data: []byte("#!/bin/sh\n")},
+		".agent/mise-tasks/check/eslint":    {Data: []byte("#!/bin/sh\n")},
+		".agent/mise-tasks/check/size.tmpl": {Data: []byte("#!/bin/sh\n")},
+		".agent/notes.md":                   {Data: []byte("\n")},
+		"mise.toml":                         {Data: []byte("\n")},
+		"src/mise-tasks/check":              {Data: []byte("\n")},
 	}
 
 	if err := project.Write(dir, values{}, layer); err != nil {
 		t.Fatal(err)
 	}
 
-	for name, want := range map[string]os.FileMode{"scripts/preflight.sh": 0o755, "scripts/size.ts": 0o644} {
+	for name, want := range map[string]os.FileMode{
+		"scripts/preflight.sh":           0o755,
+		"scripts/check/eslint.sh":        0o755,
+		"scripts/size.ts":                0o644,
+		"mise-tasks/check":               0o755,
+		"mise-tasks/release":             0o755,
+		".agent/mise-tasks/check/eslint": 0o755,
+		".agent/mise-tasks/check/size":   0o755,
+		".agent/notes.md":                0o644,
+		"mise.toml":                      0o644,
+		"src/mise-tasks/check":           0o644,
+	} {
 		info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(name)))
 		if err != nil {
 			t.Fatal(err)

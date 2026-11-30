@@ -24,8 +24,9 @@ const templateSuffix = ".tmpl"
 // call json, which writes a value as JSON, a string quoted and escaped, with
 // <, >, and & as they are, and html, text/template's own escaping for HTML
 // text and attributes. A field values lacks is an error, never an empty
-// string. Every other file is written byte for byte. Files are written 0644, and a .sh
-// script 0755, as the embedded trees carry no modes.
+// string. Every other file is written byte for byte. Files are written 0644,
+// and a .sh script or a file task, any file under mise-tasks/ or
+// .agent/mise-tasks/, 0755, as the embedded trees carry no modes.
 //
 // Every template is rendered before anything is written, so a template
 // that fails writes nothing; a failed write can leave the files before it.
@@ -39,15 +40,20 @@ func Write(dir string, values any, layers ...fs.FS) error {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
-		mode := os.FileMode(0o644)
-		if path.Ext(name) == ".sh" {
-			mode = 0o755
-		}
-		if err := os.WriteFile(target, files[name], mode); err != nil {
+		if err := os.WriteFile(target, files[name], mode(name)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+var taskDirs = []string{"mise-tasks/", ".agent/mise-tasks/"}
+
+func mode(name string) os.FileMode {
+	if path.Ext(name) == ".sh" || slices.ContainsFunc(taskDirs, func(dir string) bool { return strings.HasPrefix(name, dir) }) {
+		return 0o755
+	}
+	return 0o644
 }
 
 func render(values any, layers []fs.FS) (map[string][]byte, error) {
