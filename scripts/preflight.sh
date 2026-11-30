@@ -16,7 +16,8 @@ for tool in actionlint air go golangci-lint jq node pnpm shellcheck tsc chrome-h
   mise which "$tool" >/dev/null 2>&1 || fail "$tool (mise.toml)"
 done
 GOPROXY=off go mod download >/dev/null 2>&1 || fail "go.mod's module cache"
-mapfile -t pins < <(scripts/service-pins.sh | awk '{ print $2 }')
+pins=()
+while IFS= read -r pin; do pins+=("$pin"); done < <(scripts/service-pins.sh | awk '{ print $2 }')
 GOPROXY=off go mod download "${pins[@]}" >/dev/null 2>&1 || fail "the service-app kind's pins (internal/serviceapp)"
 cmp -s internal/starter/files/pnpm-lock.yaml .cache/pnpm-store/pnpm-lock.yaml ||
   fail "the starter's packages (.cache/pnpm-store)"
