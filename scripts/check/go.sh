@@ -6,7 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 scripts/preflight.sh
-gates=${*:-build vet gofmt fix tidy test lint}
+gates="build vet gofmt fix tidy test lint"
+[[ $# -eq 0 ]] || gates="$*"
 for gate in $gates; do
   echo "check: go $gate"
   case $gate in

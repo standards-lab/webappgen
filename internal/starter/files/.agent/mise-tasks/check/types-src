@@ -2,4 +2,4 @@
 #MISE description="Run the check's source type-check, tsc over the app, its Vite config, and its ESLint config"
 # Runs scripts/check/types-src.sh, one step of the check.
 set -euo pipefail
-exec scripts/check/types-src.sh "$@"
+exec scripts/check/types-src.sh

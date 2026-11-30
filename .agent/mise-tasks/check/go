@@ -2,4 +2,4 @@
 #MISE description="Run the check's Go step, every gate; gate names as arguments run only those"
 # Runs scripts/check/go.sh, one step of the check.
 set -euo pipefail
-exec scripts/check/go.sh "$@"
+exec scripts/check/go.sh ${1+"$@"}

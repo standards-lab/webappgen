@@ -3,4 +3,4 @@
 #MISE depends=["build"]
 # Runs scripts/check/size.sh, one step of the check.
 set -euo pipefail
-exec scripts/check/size.sh "$@"
+exec scripts/check/size.sh

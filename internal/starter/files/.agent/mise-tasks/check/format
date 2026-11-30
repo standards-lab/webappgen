@@ -2,4 +2,4 @@
 #MISE description="Run the check's format step, Prettier's check of the code, the JSON, and the CSS"
 # Runs scripts/check/format.sh, one step of the check.
 set -euo pipefail
-exec scripts/check/format.sh "$@"
+exec scripts/check/format.sh

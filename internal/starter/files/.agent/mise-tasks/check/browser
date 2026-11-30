@@ -3,4 +3,4 @@
 #MISE depends=["build"]
 # Runs scripts/check/browser.sh, one step of the check.
 set -euo pipefail
-exec scripts/check/browser.sh "$@"
+exec scripts/check/browser.sh
