@@ -47,6 +47,10 @@ v0.2.1 runs the browser tier on Linux and macOS.
   runs a new `scripts/dev.sh`. Every task added is a one-line task running a script through
   `bash`, as gonew drops executable bits. The `client:check` task is gone. `inject` prints a
   left edit to `mise.agent.toml` and to each script as it does the others.
+- `inject service-app` leaves a service that differs from go-web-sdk-template v0.17.0 wholly
+  unedited: when any edit's anchor is missing, or a file it would write exists, it writes nothing,
+  neither the client nor any edit, prints every edit with its file, and exits 1. v0.2.x edited
+  file by file, editing each file that matched and writing the client.
 - The CI that `new service-app` and `inject service-app` write into the service allows
   unprivileged user namespaces before the check job's `mise run check`, with
   `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.

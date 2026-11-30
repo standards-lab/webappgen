@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/standards-lab/go-core/process"
+	"github.com/standards-lab/go-core/process/processtest"
 
 	"github.com/standards-lab/webappgen/integration"
 	"github.com/standards-lab/webappgen/internal/project/projecttest"
@@ -259,42 +260,57 @@ func TestInjectServiceApp_WiresATemplateService(t *testing.T) {
 	}
 }
 
-func TestInjectServiceApp_LeavesTheEditsOnADifferentRoot(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "my-service")
-	copyTemplate(t, goOffline(t), dir)
-	server := filepath.Join(dir, "internal", "app", "server.go")
-	src := read(t, dir, "internal/app/server.go")
-	if !strings.Contains(src, "return router, nil") {
-		t.Fatalf("server.go = %q, want it to hold return router, nil", src)
-	}
-	must(t, os.WriteFile(server, []byte(strings.Replace(src, "return router, nil", "return router, check(router)", 1)), 0o644))
-	before := map[string]string{
-		"internal/app/app.go":    read(t, dir, "internal/app/app.go"),
-		"internal/app/server.go": read(t, dir, "internal/app/server.go"),
-	}
+var leftHeader = "Left the service unedited: it differs from go-web-sdk-template " + templateVersion() + ". " +
+	"These are the edits inject service-app makes to its files, besides writing the client and internal/app/client.go:\n"
 
-	res := integration.Run(t, "inject", "service-app", dir, "--client-dir", "web/ui", "--install")
+func templateVersion() string {
+	_, version, _ := strings.Cut(serviceapp.TemplatePin, "@")
+	return version
+}
 
+func leftErr(reasons string) string {
+	return "webappgen inject service-app: " + reasons + ": left the service unedited: " +
+		"bring each to go-web-sdk-template " + templateVersion() + ", then run webappgen inject service-app again\n"
+}
+
+func change(t *testing.T, dir, name, old, new string) {
+	t.Helper()
+	src := read(t, dir, name)
+	if !strings.Contains(src, old) {
+		t.Fatalf("%s = %q, want it to hold %s", name, src, old)
+	}
+	must(t, os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(strings.ReplaceAll(src, old, new)), 0o644))
+}
+
+func wantUnedited(t *testing.T, dir string, before []string, res processtest.Result) {
+	t.Helper()
 	if res.Code != process.ExitFailure {
 		t.Fatalf("code = %d, want %d; stderr = %q", res.Code, process.ExitFailure, res.Stderr)
 	}
-	wantErr := "webappgen inject service-app: the service lacks " + serviceapp.AnchorRouter +
-		", where the client is wired in: apply the edits printed above by hand, then take the next steps\n"
-	if res.Stderr != wantErr {
-		t.Errorf("stderr = %q, want %q", res.Stderr, wantErr)
+	if after := snapshot(t, dir); !slices.Equal(after, before) {
+		t.Errorf("service tree after = %q, want it byte for byte as before, %q", after, before)
 	}
-	for name, src := range before {
-		if after := read(t, dir, name); after != src {
-			t.Errorf("%s changed:\n%s", name, after)
-		}
+	if !strings.HasPrefix(res.Stdout, leftHeader) {
+		t.Errorf("stdout = %q, want it to begin with %q", res.Stdout, leftHeader)
 	}
-	if got := integration.Tree(t, filepath.Join(dir, "web", "ui")); !slices.Equal(got, writtenClient) {
-		t.Errorf("client tree = %q, want %q", got, writtenClient)
+	if strings.Contains(res.Stdout, "Next steps:") {
+		t.Errorf("stdout = %q, want no next steps", res.Stdout)
 	}
-	if got, want := read(t, dir, "internal/app/client.go"), `"example.com/demo/web/ui"`; !strings.Contains(got, want) {
-		t.Errorf("internal/app/client.go = %q, want it to import %s", got, want)
+}
+
+func TestInjectServiceApp_LeavesTheServiceOnADifferentRoot(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "my-service")
+	copyTemplate(t, goOffline(t), dir)
+	change(t, dir, "internal/app/server.go", "return router, nil", "return router, check(router)")
+	before := snapshot(t, dir)
+
+	res := integration.Run(t, "inject", "service-app", dir, "--client-dir", "web/ui", "--install")
+
+	wantUnedited(t, dir, before, res)
+	if want := leftErr("the service lacks " + serviceapp.AnchorRouter + ", where the client is wired in"); res.Stderr != want {
+		t.Errorf("stderr = %q, want %q", res.Stderr, want)
 	}
-	want := "Wrote internal/app/client.go, but edited no other file: a wiring anchor is missing. Make these edits by hand:\n" +
+	want := leftHeader +
 		"\ninternal/app/app.go, at " + serviceapp.AnchorImports + " (found): add these imports to it\n" +
 		"\t\"io/fs\"\n\t\"net/http\"\n" +
 		"\ninternal/app/app.go, at " + serviceapp.AnchorNodes + " (found): add these fields at the end of it\n" +
@@ -303,85 +319,112 @@ func TestInjectServiceApp_LeavesTheEditsOnADifferentRoot(t *testing.T) {
 		"\tdefineClient(a.graph, &a.nodes)\n" +
 		"\ninternal/app/server.go, at " + serviceapp.AnchorRouter + " (missing): insert this call before it\n" +
 		"\tmountClient(router, s, n)\n" +
-		"\nNext steps:\n  cd " + dir + "\n" +
-		"  mise -C web/ui install\n  mise -C web/ui run install\n" +
-		"  mise run check\n"
-	if res.Stdout != want {
-		t.Errorf("stdout =\n%s\nwant\n%s", res.Stdout, want)
+		"\nmise.toml, at [tools] (found): add this pin at its start\n\t" + serviceapp.AirTool + "\n"
+	if !strings.HasPrefix(res.Stdout, want) {
+		t.Errorf("stdout =\n%s\nwant it to begin\n%s", res.Stdout, want)
+	}
+	if want := "\tmise -C web/ui run build\n"; !strings.Contains(res.Stdout, want) {
+		t.Errorf("stdout =\n%s\nwant it to hold %q", res.Stdout, want)
 	}
 }
 
-func TestInjectServiceApp_LeavesTheConfigEditsOnDifferingFiles(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "my-service")
-	copyTemplate(t, goOffline(t), dir)
-	for name, change := range map[string][2]string{
-		"mise.toml":                {`jq = "1.8.2"`, `jq = "1.8.3"`},
-		"mise.agent.toml":          {`run = "bash scripts/check/test.sh"`, `run = "go test ./..."`},
-		".github/workflows/ci.yml": {"jdx/mise-action@v5.4.0", "jdx/mise-action@v5.3.0"},
+func TestInjectServiceApp_LeavesADifferingServiceUnedited(t *testing.T) {
+	template := filepath.Join(t.TempDir(), "template")
+	copyTemplate(t, goOffline(t), template)
+	for _, tc := range []struct {
+		name   string
+		setup  func(t *testing.T, dir string)
+		reason string
+		wants  []string
+	}{
+		{
+			name: "an anchor missing in mise.toml only",
+			setup: func(t *testing.T, dir string) {
+				change(t, dir, "mise.toml", `description = "Run the service locally"`, `description = "Run the service here"`)
+			},
+			reason: "mise.toml lacks [tasks.serve] as go-web-sdk-template has it",
+			wants: []string{
+				"\ninternal/app/server.go, at " + serviceapp.AnchorRouter + " (found): insert this call before it\n",
+				"\nmise.toml, at [tasks.integration] (found): add this line after its header\n\tdepends = [\"client:build\"]\n" +
+					"\nmise.toml, at [tasks.serve] (missing): add this line after its header\n\tdepends = [\"client:build\"]\n" +
+					"\nmise.toml: append these tables to it\n\t[tasks.\"client:build\"]\n",
+				"\nmise.agent.toml, at [tasks.test] (found): add this line after its header\n\tdepends = [\"client:build\"]\n" +
+					"\nmise.agent.toml: append this table to it\n\t[tasks.\"check:client\"]\n",
+				"\nscripts/check/client.sh: write it with this text\n\t#!/usr/bin/env bash\n",
+				"\nscripts/dev.sh: write it with this text\n\t#!/usr/bin/env bash\n",
+				"\n.github/workflows/ci.yml, at the check job (found): insert these steps before its mise run check step\n",
+				"\n.air.toml: write it with this text\n\t# The service's live reload under air, which mise run dev runs.\n",
+			},
+		},
+		{
+			name: "an anchor missing in mise.agent.toml only",
+			setup: func(t *testing.T, dir string) {
+				change(t, dir, "mise.agent.toml", `run = "bash scripts/check/test.sh"`, `run = "go test ./..."`)
+			},
+			reason: "mise.agent.toml lacks [tasks.test] as go-web-sdk-template has it",
+			wants: []string{
+				"\nmise.toml, at [tasks.serve] (found): add this line after its header\n\tdepends = [\"client:build\"]\n",
+				"\nmise.agent.toml, at [tasks.test] (missing): add this line after its header\n\tdepends = [\"client:build\"]\n" +
+					"\nmise.agent.toml: append this table to it\n\t[tasks.\"check:client\"]\n" +
+					"\tdescription = \"Run the check's client step, the web client's build and then its own check, in client\"\n" +
+					"\trun = \"bash scripts/check/client.sh\"\n",
+			},
+		},
+		{
+			name: "the dev script exists",
+			setup: func(t *testing.T, dir string) {
+				must(t, os.WriteFile(filepath.Join(dir, "scripts", "dev.sh"), []byte("#!/usr/bin/env bash\nair\n"), 0o644))
+			},
+			reason: "scripts/dev.sh exists",
+			wants: []string{
+				"\nscripts/check/client.sh: write it with this text\n",
+				"\nscripts/dev.sh (exists): write it with this text\n\t#!/usr/bin/env bash\n",
+			},
+		},
+		{
+			name: "several files differ",
+			setup: func(t *testing.T, dir string) {
+				change(t, dir, "mise.toml", `jq = "1.8.2"`, `jq = "1.8.3"`)
+				change(t, dir, "mise.toml", "[tasks.build]\n", "[tasks.build]\n# kept\n")
+				must(t, os.WriteFile(filepath.Join(dir, "mise.toml"), []byte(read(t, dir, "mise.toml")+"\n[tasks.dev]\nrun = \"air\"\n"), 0o644))
+				change(t, dir, ".github/workflows/ci.yml", "jdx/mise-action@v5.4.0", "jdx/mise-action@v5.3.0")
+				must(t, os.MkdirAll(filepath.Join(dir, "scripts", "check"), 0o755))
+				must(t, os.WriteFile(filepath.Join(dir, "scripts", "check", "client.sh"), []byte("#!/usr/bin/env bash\n"), 0o644))
+				must(t, os.WriteFile(filepath.Join(dir, ".air.toml"), []byte("root = \".\"\n"), 0o644))
+			},
+			reason: "mise.toml lacks [tools], [tasks.build] as go-web-sdk-template has it, and already defines [tasks.dev]; " +
+				"scripts/check/client.sh exists; " +
+				".github/workflows/ci.yml lacks the check job, the integration job as go-web-sdk-template has it; " +
+				".air.toml exists",
+			wants: []string{
+				"\nmise.toml, at [tools] (missing): add this pin at its start\n\t" + serviceapp.AirTool + "\n",
+				"\nmise.toml, at [tasks.build] (missing): add this line after its header\n",
+				"\nmise.toml (already defines [tasks.dev]): append these tables to it\n",
+				"\nscripts/check/client.sh (exists): write it with this text\n",
+				"\n.github/workflows/ci.yml, at the check job (missing): insert these steps before its mise run check step\n",
+				"\n.github/workflows/ci.yml, at the integration job (missing): insert these steps before its go test -tags integration step\n",
+				"\n.air.toml (exists): write it with this text\n",
+				"\tclean_on_exit = true\n",
+			},
+		},
 	} {
-		src := read(t, dir, name)
-		if !strings.Contains(src, change[0]) {
-			t.Fatalf("%s = %q, want it to hold %s", name, src, change[0])
-		}
-		must(t, os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(strings.ReplaceAll(src, change[0], change[1])), 0o644))
-	}
-	must(t, os.WriteFile(filepath.Join(dir, ".air.toml"), []byte("root = \".\"\n"), 0o644))
-	before := map[string]string{}
-	for _, name := range []string{"mise.toml", "mise.agent.toml", ".github/workflows/ci.yml", ".air.toml"} {
-		before[name] = read(t, dir, name)
-	}
+		t.Run(tc.name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "my-service")
+			must(t, os.CopyFS(dir, os.DirFS(template)))
+			tc.setup(t, dir)
+			before := snapshot(t, dir)
 
-	res := integration.Run(t, "inject", "service-app", dir)
+			res := integration.Run(t, "inject", "service-app", dir, "--install")
 
-	if res.Code != process.ExitFailure {
-		t.Fatalf("code = %d, want %d; stderr = %q", res.Code, process.ExitFailure, res.Stderr)
-	}
-	wantErr := "webappgen inject service-app: " +
-		"mise.toml lacks [tools] as go-web-sdk-template has it; " +
-		"mise.agent.toml lacks [tasks.test] as go-web-sdk-template has it; " +
-		".github/workflows/ci.yml lacks the check job, the integration job as go-web-sdk-template has it; " +
-		".air.toml exists: apply the edits printed above by hand, then take the next steps\n"
-	if res.Stderr != wantErr {
-		t.Errorf("stderr = %q, want %q", res.Stderr, wantErr)
-	}
-	for name, src := range before {
-		if after := read(t, dir, name); after != src {
-			t.Errorf("%s changed:\n%s", name, after)
-		}
-	}
-	if got := read(t, dir, "internal/app/app.go"); !strings.Contains(got, "defineClient(a.graph, &a.nodes)") {
-		t.Errorf("internal/app/app.go = %q, want the client wired in", got)
-	}
-	for _, want := range []string{
-		"Edited no mise.toml: it lacks [tools] as go-web-sdk-template has it. Make these edits by hand:\n" +
-			"\nmise.toml, at [tools] (missing): add this pin at its start\n\t" + serviceapp.AirTool + "\n" +
-			"\nmise.toml, at [tasks.check] (found): replace its description and run with these lines\n" +
-			"\tdescription = \"Build the web client in client and run its own check (scripts/check/client.sh), then build,",
-		"\trun = [\"bash scripts/check/client.sh\", \"bash scripts/check.sh\"]\n" +
-			"\nmise.toml, at [tasks.build] (found): add this line after its header\n\tdepends = [\"client:build\"]\n",
-		"\nmise.toml: append these tables to it\n\t[tasks.\"client:build\"]\n",
-		"\trun = \"bash scripts/dev.sh\"\n" +
-			"\nEdited no mise.agent.toml: it lacks [tasks.test] as go-web-sdk-template has it. Make these edits by hand:\n" +
-			"\nmise.agent.toml, at [tasks.test] (missing): add this line after its header\n\tdepends = [\"client:build\"]\n" +
-			"\nmise.agent.toml: append this table to it\n\t[tasks.\"check:client\"]\n",
-		"\trun = \"bash scripts/check/client.sh\"\n" +
-			"\nEdited no .github/workflows/ci.yml: it lacks the check job, the integration job as go-web-sdk-template has it. " +
-			"Make these edits by hand:\n" +
-			"\n.github/workflows/ci.yml, at the check job (missing): insert these steps before its mise run check step\n" +
-			"\t      - name: Install the web client's tools and packages\n",
-		"\n.github/workflows/ci.yml, at the integration job (missing): insert these steps before its go test -tags integration step\n",
-		"\nEdited no .air.toml: it exists. Make this edit by hand:\n\n.air.toml: write it with this text\n" +
-			"\t# The service's live reload under air, which mise run dev runs.\n",
-		"\tsend_interrupt = true\n",
-		"\tclean_on_exit = true\n\nNext steps:\n  cd " + dir + "\n" +
-			"  mise -C client install\n  mise -C client run install\n  mise -C client run build\n" +
-			"  mise run check\n",
-	} {
-		if !strings.Contains(res.Stdout, want) {
-			t.Errorf("stdout =\n%s\nwant it to hold\n%s", res.Stdout, want)
-		}
-	}
-	if !strings.HasPrefix(res.Stdout, "Edited no mise.toml") {
-		t.Errorf("stdout = %q, want it to begin with the mise.toml edit", res.Stdout)
+			wantUnedited(t, dir, before, res)
+			if want := leftErr(tc.reason); res.Stderr != want {
+				t.Errorf("stderr = %q, want %q", res.Stderr, want)
+			}
+			for _, want := range tc.wants {
+				if !strings.Contains(res.Stdout, want) {
+					t.Errorf("stdout =\n%s\nwant it to hold\n%s", res.Stdout, want)
+				}
+			}
+		})
 	}
 }

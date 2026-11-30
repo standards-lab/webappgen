@@ -1,6 +1,7 @@
 package serviceapp_test
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,23 +37,39 @@ func writeConfig(t *testing.T, dir, name, content string) {
 	}
 }
 
-func TestEditConfig_EditsTheTemplate(t *testing.T) {
+func editConfig(t *testing.T, dir, clientDir string) serviceapp.Config {
+	t.Helper()
+	before := snapshot(t, dir)
+	config, err := serviceapp.PlanConfig(dir, clientDir)
+	if err != nil {
+		t.Fatalf("PlanConfig: %v", err)
+	}
+	if after := snapshot(t, dir); !maps.Equal(after, before) {
+		t.Fatalf("PlanConfig changed the service: %q, want %q", slices.Sorted(maps.Keys(after)), slices.Sorted(maps.Keys(before)))
+	}
+	if !config.Ready() {
+		t.Fatalf("Ready = false, want true; Edits = %+v", config.Edits)
+	}
+	if err := config.Write(); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	return config
+}
+
+func TestPlanConfig_EditsTheTemplate(t *testing.T) {
 	dir := configFixture(t)
 
-	edits, err := serviceapp.EditConfig(dir, "client")
-	if err != nil {
-		t.Fatalf("EditConfig: %v", err)
-	}
+	config := editConfig(t, dir, "client")
 
 	var paths []string
-	for _, e := range edits {
+	for _, e := range config.Edits {
 		paths = append(paths, e.Path)
-		if !e.Applied || e.Defined != nil || e.Reason() != "" {
-			t.Errorf("%s: Applied = %t, Defined = %q, Reason = %q; want it applied", e.Path, e.Applied, e.Defined, e.Reason())
+		if !e.Ready || e.Defined != nil || e.Reason() != "" {
+			t.Errorf("%s: Ready = %t, Defined = %q, Reason = %q; want it ready", e.Path, e.Ready, e.Defined, e.Reason())
 		}
 		for _, in := range e.Inserts {
 			if !in.Found {
-				t.Errorf("%s: applied insert at %q isn't marked found", e.Path, in.Anchor)
+				t.Errorf("%s: insert at %q isn't marked found", e.Path, in.Anchor)
 			}
 		}
 	}
@@ -67,12 +84,10 @@ func TestEditConfig_EditsTheTemplate(t *testing.T) {
 	}
 }
 
-func TestEditConfig_QuotesTheClientDir(t *testing.T) {
+func TestPlanConfig_QuotesTheClientDir(t *testing.T) {
 	dir := configFixture(t)
 
-	if _, err := serviceapp.EditConfig(dir, `web/My "UI"`); err != nil {
-		t.Fatalf("EditConfig: %v", err)
-	}
+	editConfig(t, dir, `web/My "UI"`)
 
 	for name, wants := range map[string][]string{
 		serviceapp.MiseFile: {`run = "mise -C 'web/My \"UI\"' run build"`},
@@ -94,7 +109,7 @@ func TestEditConfig_QuotesTheClientDir(t *testing.T) {
 	}
 }
 
-func TestEditConfig_LeavesADifferingFile(t *testing.T) {
+func TestPlanConfig_LeavesEveryFileWhenOneDiffers(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		file    string
@@ -220,28 +235,25 @@ func TestEditConfig_LeavesADifferingFile(t *testing.T) {
 				}
 				writeConfig(t, dir, tc.file, changed)
 			}
-			before := ""
-			if tc.change != nil {
-				before = readFile(t, dir, tc.file)
-			}
+			before := snapshot(t, dir)
 
-			edits, err := serviceapp.EditConfig(dir, "client")
+			config, err := serviceapp.PlanConfig(dir, "client")
 			if err != nil {
-				t.Fatalf("EditConfig: %v", err)
+				t.Fatalf("PlanConfig: %v", err)
 			}
 
-			golden := filepath.Join("testdata", "config", "template.golden")
-			for _, e := range edits {
+			if config.Ready() {
+				t.Errorf("Ready = true, want false")
+			}
+			for _, e := range config.Edits {
 				if e.Path != tc.file {
-					if !e.Applied {
-						t.Errorf("%s left: %s; want it applied", e.Path, e.Reason())
-					} else if got, want := readFile(t, dir, e.Path), readFile(t, golden, e.Path); got != want {
-						t.Errorf("%s =\n%s\nwant it as %s has it", e.Path, got, golden)
+					if !e.Ready {
+						t.Errorf("%s isn't ready: %s; want it ready", e.Path, e.Reason())
 					}
 					continue
 				}
-				if e.Applied {
-					t.Fatalf("%s applied, want it left", e.Path)
+				if e.Ready {
+					t.Fatalf("%s is ready, want it not", e.Path)
 				}
 				var missing []string
 				for _, in := range e.Inserts {
@@ -259,28 +271,27 @@ func TestEditConfig_LeavesADifferingFile(t *testing.T) {
 					t.Errorf("Reason = %q, want %q", got, tc.reason)
 				}
 			}
-			if tc.change == nil {
-				if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(tc.file))); err == nil {
-					t.Errorf("%s exists, want it still missing", tc.file)
-				}
-			} else if after := readFile(t, dir, tc.file); after != before {
-				t.Errorf("%s changed:\n%s", tc.file, after)
+			if err := config.Write(); err == nil {
+				t.Errorf("Write error = nil, want one")
+			}
+			if after := snapshot(t, dir); !maps.Equal(after, before) {
+				t.Errorf("the service changed: %q, want %q", slices.Sorted(maps.Keys(after)), slices.Sorted(maps.Keys(before)))
 			}
 		})
 	}
 }
 
-func TestEditConfig_InsertsCarryTheirCode(t *testing.T) {
+func TestPlanConfig_InsertsCarryTheirCode(t *testing.T) {
 	dir := configFixture(t)
 	writeConfig(t, dir, serviceapp.MiseFile, "")
 
-	edits, err := serviceapp.EditConfig(dir, "client")
+	config, err := serviceapp.PlanConfig(dir, "client")
 	if err != nil {
-		t.Fatalf("EditConfig: %v", err)
+		t.Fatalf("PlanConfig: %v", err)
 	}
 
 	var got []string
-	for _, in := range edits[0].Inserts {
+	for _, in := range config.Edits[0].Inserts {
 		got = append(got, in.Anchor+": "+strings.SplitN(in.Code, "\n", 2)[0])
 	}
 	want := []string{

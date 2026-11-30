@@ -123,8 +123,8 @@ Each prints the steps left, `inject`'s from `mise -C client install`. Both take 
 
 Each writes the client, its Go package, `internal/app/client.go`, two scripts, and `.air.toml`,
 and edits the service's wiring, tasks, and CI to serve and build the client. A service that
-differs from the template where an edit goes keeps that file: `inject` prints the edits left,
-then the next steps, and exits 1, running no install step.
+differs from the template where any edit goes is left unedited: `inject` writes nothing, prints
+every edit, and exits 1, running no install step.
 [docs/service-app.md](docs/service-app.md) details each file and the printed edits.
 
 In the service, `mise run check` builds and checks the client, then checks the service;

@@ -62,6 +62,25 @@ func comments(t *testing.T, src string) []string {
 
 const nodesComment = "// The web client (client.go): the build it serves and its handler."
 
+func wire(t *testing.T, dir string, opts serviceapp.WireOptions) serviceapp.Wiring {
+	t.Helper()
+	before := snapshot(t, dir)
+	got, err := serviceapp.PlanWire(dir, "example.com/demo", opts)
+	if err != nil {
+		t.Fatalf("PlanWire: %v", err)
+	}
+	if after := snapshot(t, dir); !maps.Equal(after, before) {
+		t.Fatalf("PlanWire changed the service: %q, want %q", slices.Sorted(maps.Keys(after)), slices.Sorted(maps.Keys(before)))
+	}
+	if !got.Ready() {
+		t.Fatalf("Ready = false, want true; Edits = %+v", got.Edits)
+	}
+	if err := got.Write(); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	return got
+}
+
 func checkGoFile(t *testing.T, name, src string) {
 	t.Helper()
 	formatted, err := format.Source([]byte(src))
@@ -73,7 +92,7 @@ func checkGoFile(t *testing.T, name, src string) {
 	}
 }
 
-func TestWire_EditsEachShape(t *testing.T) {
+func TestPlanWire_EditsEachShape(t *testing.T) {
 	for _, tc := range []struct {
 		shape string
 		opts  serviceapp.WireOptions
@@ -85,27 +104,21 @@ func TestWire_EditsEachShape(t *testing.T) {
 			dir := copyFixture(t, tc.shape)
 			before := map[string]string{"app.go": appFile(t, dir, "app.go"), "server.go": appFile(t, dir, "server.go")}
 
-			got, err := serviceapp.Wire(dir, "example.com/demo", tc.opts)
-			if err != nil {
-				t.Fatalf("Wire: %v", err)
-			}
+			got := wire(t, dir, tc.opts)
 
 			if got.Client != "internal/app/client.go" {
 				t.Errorf("Client = %q, want internal/app/client.go", got.Client)
 			}
-			if len(got.Left) != 0 {
-				t.Errorf("Left = %+v, want none", got.Left)
-			}
 			var anchors []string
-			for _, e := range got.Applied {
+			for _, e := range got.Edits {
 				anchors = append(anchors, e.Anchor)
 				if !e.Found {
-					t.Errorf("applied edit %+v isn't marked found", e)
+					t.Errorf("edit %+v isn't marked found", e)
 				}
 			}
 			want := []string{serviceapp.AnchorImports, serviceapp.AnchorNodes, serviceapp.AnchorNew, serviceapp.AnchorRouter}
 			if !slices.Equal(anchors, want) {
-				t.Errorf("Applied anchors = %q, want %q", anchors, want)
+				t.Errorf("edit anchors = %q, want %q", anchors, want)
 			}
 			golden := filepath.Join("testdata", "wire", tc.shape+".golden")
 			for _, name := range []string{"app.go", "server.go", "client.go"} {
@@ -125,7 +138,7 @@ func TestWire_EditsEachShape(t *testing.T) {
 	}
 }
 
-func TestWire_MissingAnchorLeavesEveryEdit(t *testing.T) {
+func TestPlanWire_MissingAnchorLeavesEveryEdit(t *testing.T) {
 	for _, tc := range []struct {
 		anchor   string
 		file     string
@@ -142,17 +155,17 @@ func TestWire_MissingAnchorLeavesEveryEdit(t *testing.T) {
 				t.Fatalf("%s lacks %q", tc.file, tc.old)
 			}
 			writeAppFile(t, dir, tc.file, strings.Replace(content, tc.old, tc.new, 1))
-			before := map[string]string{"app.go": appFile(t, dir, "app.go"), "server.go": appFile(t, dir, "server.go")}
+			before := snapshot(t, dir)
 
-			got, err := serviceapp.Wire(dir, "example.com/demo", serviceapp.WireOptions{
+			got, err := serviceapp.PlanWire(dir, "example.com/demo", serviceapp.WireOptions{
 				Base: "/", Title: "demo", APIBase: "/api/", ClientDir: "client",
 			})
 			if err != nil {
-				t.Fatalf("Wire: %v", err)
+				t.Fatalf("PlanWire: %v", err)
 			}
 
-			if len(got.Applied) != 0 {
-				t.Errorf("Applied = %+v, want none", got.Applied)
+			if got.Ready() {
+				t.Errorf("Ready = true, want false")
 			}
 			want := []serviceapp.Edit{
 				{Path: "internal/app/app.go", Anchor: serviceapp.AnchorImports, Found: true, Code: "\"io/fs\"\n\"net/http\""},
@@ -169,28 +182,24 @@ func TestWire_MissingAnchorLeavesEveryEdit(t *testing.T) {
 			if tc.anchor == serviceapp.AnchorNodes {
 				want[0].Found = false
 			}
-			if !slices.Equal(got.Left, want) {
-				t.Errorf("Left =\n%+v\nwant\n%+v", got.Left, want)
+			if !slices.Equal(got.Edits, want) {
+				t.Errorf("Edits =\n%+v\nwant\n%+v", got.Edits, want)
 			}
-			for name, src := range before {
-				if after := appFile(t, dir, name); after != src {
-					t.Errorf("%s changed:\n%s", name, after)
-				}
+			if err := got.Write(); err == nil {
+				t.Errorf("Write error = nil, want one")
 			}
-			checkGoFile(t, "client.go", appFile(t, dir, "client.go"))
+			if after := snapshot(t, dir); !maps.Equal(after, before) {
+				t.Errorf("the service changed: %q, want %q", slices.Sorted(maps.Keys(after)), slices.Sorted(maps.Keys(before)))
+			}
 		})
 	}
 }
 
-func TestWire_AliasesAClientPackageNameTaken(t *testing.T) {
+func TestPlanWire_AliasesAClientPackageNameTaken(t *testing.T) {
 	dir := copyFixture(t, "template")
 	writeAppFile(t, dir, "routes.go", "package app\n\nfunc routes() {}\n")
 
-	if _, err := serviceapp.Wire(dir, "example.com/demo", serviceapp.WireOptions{
-		Base: "/", Title: "demo", APIBase: "/api/", ClientDir: "web/routes",
-	}); err != nil {
-		t.Fatalf("Wire: %v", err)
-	}
+	wire(t, dir, serviceapp.WireOptions{Base: "/", Title: "demo", APIBase: "/api/", ClientDir: "web/routes"})
 
 	client := appFile(t, dir, "client.go")
 	for _, want := range []string{
@@ -205,24 +214,19 @@ func TestWire_AliasesAClientPackageNameTaken(t *testing.T) {
 	}
 }
 
-func TestWire_KeepsImportsPresent(t *testing.T) {
+func TestPlanWire_KeepsImportsPresent(t *testing.T) {
 	dir := copyFixture(t, "template")
 	app := appFile(t, dir, "app.go")
 	writeAppFile(t, dir, "app.go", strings.Replace(app, "\t\"io\"\n", "\t\"io\"\n\tiofs \"io/fs\"\n\t\"net/http\"\n", 1)+
 		"\nvar _ iofs.FS\nvar _ http.Handler\n")
 
-	got, err := serviceapp.Wire(dir, "example.com/demo", serviceapp.WireOptions{
-		Base: "/", Title: "demo", APIBase: "/api/", ClientDir: "client",
-	})
-	if err != nil {
-		t.Fatalf("Wire: %v", err)
-	}
+	got := wire(t, dir, serviceapp.WireOptions{Base: "/", Title: "demo", APIBase: "/api/", ClientDir: "client"})
 
-	if len(got.Applied) != 3 || got.Applied[0].Anchor != serviceapp.AnchorNodes {
-		t.Fatalf("Applied = %+v, want the Nodes, New, and newRouter edits", got.Applied)
+	if len(got.Edits) != 3 || got.Edits[0].Anchor != serviceapp.AnchorNodes {
+		t.Fatalf("Edits = %+v, want the Nodes, New, and newRouter edits", got.Edits)
 	}
-	if want := "Dist *graph.Node[iofs.FS]"; !strings.Contains(got.Applied[0].Code, want) {
-		t.Errorf("Nodes edit = %q, want it to hold %q", got.Applied[0].Code, want)
+	if want := "Dist *graph.Node[iofs.FS]"; !strings.Contains(got.Edits[0].Code, want) {
+		t.Errorf("Nodes edit = %q, want it to hold %q", got.Edits[0].Code, want)
 	}
 	app = appFile(t, dir, "app.go")
 	checkGoFile(t, "app.go", app)
@@ -239,7 +243,7 @@ func TestWire_KeepsImportsPresent(t *testing.T) {
 	}
 }
 
-func TestWire_Refuses(t *testing.T) {
+func TestPlanWire_Refuses(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		setup func(t *testing.T, dir string)
@@ -281,15 +285,15 @@ func TestWire_Refuses(t *testing.T) {
 			if err := serviceapp.CheckWire(dir); err == nil || !strings.HasPrefix(err.Error(), tc.want) {
 				t.Errorf("CheckWire error = %v, want it to begin %q", err, tc.want)
 			}
-			_, err := serviceapp.Wire(dir, "example.com/demo", serviceapp.WireOptions{
+			_, err := serviceapp.PlanWire(dir, "example.com/demo", serviceapp.WireOptions{
 				Base: "/", Title: "demo", APIBase: "/api/", ClientDir: "client",
 			})
 
 			if err == nil || !strings.HasPrefix(err.Error(), tc.want) {
-				t.Errorf("Wire error = %v, want it to begin %q", err, tc.want)
+				t.Errorf("PlanWire error = %v, want it to begin %q", err, tc.want)
 			}
 			if after := snapshot(t, dir); !maps.Equal(after, before) {
-				t.Errorf("Wire changed the service: %q, want %q", slices.Sorted(maps.Keys(after)), slices.Sorted(maps.Keys(before)))
+				t.Errorf("PlanWire changed the service: %q, want %q", slices.Sorted(maps.Keys(after)), slices.Sorted(maps.Keys(before)))
 			}
 		})
 	}

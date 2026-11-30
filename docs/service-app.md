@@ -57,15 +57,19 @@ place the edit goes: for the Go wiring, the import declaration, the `Nodes` stru
 the CI workflow, each table or job the edit changes. `mise.toml` must also define neither
 `client:build` nor `dev`, and `mise.agent.toml` no `check:client`; `scripts/check/client.sh`,
 `scripts/dev.sh`, and `.air.toml` are each written only when it doesn't exist. Other differences
-don't block an edit. The Go edits are made all together or left all together, and each
-configuration file is edited whole or left whole.
+don't block an edit.
+
+Every edit is planned before anything is written: the client, `internal/app/client.go`, the Go
+wiring, the configuration edits, the two scripts, and `.air.toml`. Only when every edit's
+conditions hold is anything written; otherwise the service is left unedited, with no file added or
+changed.
 
 Under `new`, a copied template that fails these conditions is a bug in it, and the run exits
-nonzero naming the template's version. Under `inject`, a service that fails them keeps that file as
-it is, and the run prints each edit left, with its file, its anchor, whether the anchor was found,
-and the text to insert or write, then the next steps, and exits 1; `--install` then runs nothing.
-When `mise.toml` is left, the next steps build the client with `mise -C <client-dir> run build`
-before `mise run check`.
+nonzero naming the template's version. Under `inject`, a service that fails any of them is left
+unedited, and the run says so and prints every edit, each with its file, its anchor and whether it
+was found, or whether the file exists or already defines what the edit adds, and the text to insert
+or write. It exits 1 naming each difference; `--install` then runs nothing. Bring each difference
+to the template, then run `inject` again.
 
 ## Deploying
 

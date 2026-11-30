@@ -5,7 +5,6 @@ import (
 	"embed"
 	"fmt"
 	"go/token"
-	"io"
 	"io/fs"
 	"os/exec"
 	"path"
@@ -100,8 +99,9 @@ type options struct {
 // then writes the client into the --client-dir in dir, never prompting:
 // the starter, then [Files] over it, rendered with the flags' [Values] and
 // version, the webappgen version writing it, wires it into the
-// service's composition root with [Wire], and edits the service's tasks
-// and CI to build it with [EditConfig]. It then prints the next steps, a
+// service's composition root with [PlanWire], and edits the service's
+// tasks and CI to build it with [PlanConfig], planning every edit before
+// it writes any. It then prints the next steps, a
 // cd into dir, git init, mise install, go mod download, the client's mise
 // install and mise run install, run in its directory with mise -C, and the
 // service's mise run check, and exits 0. With --install, it runs the
@@ -110,9 +110,9 @@ type options struct {
 // from PATH or a step that fails exits nonzero naming the step and the
 // steps left, and the written service stays. A go missing from PATH, a
 // gonew that fails, a client directory the copied template already holds
-// files in, a template [CheckWire] refuses, before the client is written,
-// or a template [Wire] finds an anchor missing from, or whose
-// configuration [EditConfig] leaves a file of, exits nonzero naming it.
+// files in, a template [PlanWire] refuses or finds an anchor missing from,
+// or whose configuration [PlanConfig] finds a file differing in, writes
+// no client and exits nonzero naming it.
 func Command(version string) *cli.Command {
 	var o options
 	cmd := &cli.Command{
@@ -139,12 +139,12 @@ func Command(version string) *cli.Command {
 				return fmt.Errorf("the copied template lacks %s, where the client is wired in: report it against %s",
 					strings.Join(missing, ", "), TemplatePin)
 			}
-			for _, e := range config {
-				if !e.Applied {
+			for _, e := range config.Edits {
+				if !e.Ready {
 					return fmt.Errorf("the copied template's %s %s: report it against %s", e.Path, e.Reason(), TemplatePin)
 				}
 			}
-			return o.installThenWriteNextSteps(ctx, inv, config, true, "git init")
+			return o.installThenWriteNextSteps(ctx, inv, true, "git init")
 		},
 	}
 	o.define(cmd, "then run mise install and go mod download in the service, and mise install and mise run install in the client")
@@ -161,33 +161,36 @@ func (o *options) define(cmd *cli.Command, install string) {
 	flags.BoolVar(&o.install, "install", false, install)
 }
 
-func (o *options) writeClient(version string) (Wiring, []ConfigEdit, error) {
-	if err := CheckWire(o.dir); err != nil {
-		return Wiring{}, nil, err
+func (o *options) writeClient(version string) (Wiring, Config, error) {
+	wiring, err := PlanWire(o.dir, o.module, WireOptions{
+		Base: o.base, Title: o.title, APIBase: o.apiBase, ClientDir: o.clientDir,
+	})
+	if err != nil {
+		return Wiring{}, Config{}, err
+	}
+	config, err := PlanConfig(o.dir, o.clientDir)
+	if err != nil {
+		return Wiring{}, Config{}, err
+	}
+	if !wiring.Ready() || !config.Ready() {
+		return wiring, config, nil
 	}
 	values := Values{
 		Name: o.name, Title: o.title, Base: o.base, APIBase: o.apiBase,
 		Package: PackageName(o.clientDir), Version: version,
 	}
 	if err := project.Write(filepath.Join(o.dir, filepath.FromSlash(o.clientDir)), values, starter.Files, Files); err != nil {
-		return Wiring{}, nil, err
+		return Wiring{}, Config{}, err
 	}
-	wiring, err := Wire(o.dir, o.module, WireOptions{
-		Base: o.base, Title: o.title, APIBase: o.apiBase, ClientDir: o.clientDir,
-	})
-	if err != nil {
-		return Wiring{}, nil, err
+	if err := wiring.Write(); err != nil {
+		return Wiring{}, Config{}, err
 	}
-	config, err := EditConfig(o.dir, o.clientDir)
-	if err != nil {
-		return Wiring{}, nil, err
-	}
-	return wiring, config, nil
+	return wiring, config, config.Write()
 }
 
 func missingAnchors(wiring Wiring) []string {
 	var missing []string
-	for _, e := range wiring.Left {
+	for _, e := range wiring.Edits {
 		if !e.Found {
 			missing = append(missing, e.Anchor)
 		}
@@ -203,7 +206,7 @@ func (o *options) installSteps(service bool) []project.Step {
 	return append(steps, project.Step{"mise", "-C", o.clientDir, "install"}, project.Step{"mise", "-C", o.clientDir, "run", "install"})
 }
 
-func (o *options) installThenWriteNextSteps(ctx context.Context, inv *cli.Invocation, config []ConfigEdit, service bool, first ...string) error {
+func (o *options) installThenWriteNextSteps(ctx context.Context, inv *cli.Invocation, service bool, first ...string) error {
 	steps := o.installSteps(service)
 	if o.install {
 		if err := project.Install(ctx, o.dir, inv.Stderr, steps...); err != nil {
@@ -211,15 +214,8 @@ func (o *options) installThenWriteNextSteps(ctx context.Context, inv *cli.Invoca
 		}
 		steps = nil
 	}
-	return o.writeNextSteps(inv.Stdout, config, steps, first...)
-}
-
-func (o *options) writeNextSteps(w io.Writer, config []ConfigEdit, steps []project.Step, first ...string) error {
-	names := slices.Concat(first, project.StepNames(steps))
-	if !slices.ContainsFunc(config, func(e ConfigEdit) bool { return e.Path == MiseFile && e.Applied }) {
-		names = append(names, project.Step{"mise", "-C", o.clientDir, "run", "build"}.String())
-	}
-	return project.WriteNextSteps(w, o.dir, append(names, "mise run check")...)
+	names := slices.Concat(first, project.StepNames(steps), []string{"mise run check"})
+	return project.WriteNextSteps(inv.Stdout, o.dir, names...)
 }
 
 func moduleDirArgs(args []string) error {

@@ -3,17 +3,17 @@ package serviceapp
 import (
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/standards-lab/webappgen/internal/project"
 )
 
-// The configuration files [EditConfig] edits or writes, slash-separated and
+// The configuration files [PlanConfig] plans the edits or writes of, slash-separated and
 // relative to the service's root.
 const (
 	MiseFile        = "mise.toml"
@@ -24,7 +24,7 @@ const (
 	AirFile         = ".air.toml"
 )
 
-// AirTool is the pin [EditConfig] adds to the service's mise.toml, air,
+// AirTool is the pin [PlanConfig] adds to the service's mise.toml, air,
 // which its dev task runs, as the line it writes into [tools].
 const AirTool = `"aqua:air-verse/air" = "1.67.4"`
 
@@ -42,12 +42,13 @@ type Insert struct {
 	Code string
 }
 
-// ConfigEdit is what [EditConfig] did to one configuration file.
+// ConfigEdit is the edit [PlanConfig] plans of one configuration file.
 type ConfigEdit struct {
 	// Path is the file, slash-separated and relative to the service's root.
 	Path string
-	// Applied is whether the file was edited, every insertion made.
-	Applied bool
+	// Ready is whether the file holds every anchor exactly once and defines
+	// none of what the edit adds, so every insertion can be made.
+	Ready bool
 	// Defined are what the edit adds that the file already defines: a
 	// task's table, or the file itself when the edit writes it whole.
 	Defined []string
@@ -56,11 +57,11 @@ type ConfigEdit struct {
 	Inserts []Insert
 }
 
-// Reason returns why the edit was left, as a predicate of its file, such
-// as "lacks [tasks.check] as go-web-sdk-template has it", or "" when it
-// was applied.
+// Reason returns why the edit can't be made, as a predicate of its file,
+// such as "lacks [tasks.check] as go-web-sdk-template has it", or "" when
+// it is [ConfigEdit.Ready].
 func (e ConfigEdit) Reason() string {
-	if e.Applied {
+	if e.Ready {
 		return ""
 	}
 	var missing, reasons []string
@@ -89,13 +90,48 @@ type insertion struct {
 	table           bool
 }
 
-// EditConfig edits the service in dir, a go-web-sdk-template service with
-// the web client in clientDir, so its check, its tasks, and its CI build
-// the client, and writes the scripts its tasks run and [AirFile] for its
-// dev loop, returning one [ConfigEdit] for each file in [MiseFile],
-// [AgentFile], [ClientCheckFile], [DevFile], [CIFile], [AirFile] order.
-// Every task it adds is a one-line task running a script through bash, as
-// gonew drops the scripts' executable bits.
+// Config is the configuration edits [PlanConfig] plans, which
+// [Config.Write] writes.
+type Config struct {
+	// Edits are the edits, one for each file in [MiseFile], [AgentFile],
+	// [ClientCheckFile], [DevFile], [CIFile], [AirFile] order.
+	Edits []ConfigEdit
+
+	dir   string
+	files map[string]string
+}
+
+// Ready reports whether every edit is [ConfigEdit.Ready], so
+// [Config.Write] makes them all.
+func (c Config) Ready() bool {
+	return !slices.ContainsFunc(c.Edits, func(e ConfigEdit) bool { return !e.Ready })
+}
+
+// Write writes every configuration file the edits change or write whole.
+// It returns an error, writing nothing, when the configuration isn't
+// [Config.Ready].
+func (c Config) Write() error {
+	if !c.Ready() {
+		return errors.New("a configuration file differs from go-web-sdk-template: edit it by hand")
+	}
+	for _, e := range c.Edits {
+		name := filepath.Join(c.dir, filepath.FromSlash(e.Path))
+		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(name, []byte(c.files[e.Path]), 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// PlanConfig plans the edits of the service in dir, a go-web-sdk-template
+// service with the web client in clientDir, so its check, its tasks, and
+// its CI build the client, and the writes of the scripts its tasks run and
+// of [AirFile] for its dev loop, writing nothing. Every task it adds is a
+// one-line task running a script through bash, as gonew drops the
+// scripts' executable bits.
 //
 // [MiseFile] gains [AirTool], at the start of [tools]; a check that runs
 // [ClientCheckFile] before the template's scripts/check.sh; a client:build
@@ -116,33 +152,24 @@ type insertion struct {
 //
 // Each edit's anchors are the text the pinned template holds where the
 // edit goes: the tables it adds a pin or a dependency to or whose run it
-// replaces, and the jobs it adds steps to. A file is edited only when it
-// holds every anchor exactly once, each at the start of a line, and
-// defines none of the tasks the edit adds; a file written whole only when
-// it doesn't exist. Otherwise the file is left as it is and its edit
-// returned unapplied. It returns an error when a file can't be read or
-// written.
-func EditConfig(dir, clientDir string) ([]ConfigEdit, error) {
-	var edits []ConfigEdit
+// replaces, and the jobs it adds steps to. An edit is [ConfigEdit.Ready]
+// only when its file holds every anchor exactly once, each at the start
+// of a line, and defines none of the tasks the edit adds; a file written
+// whole only when it doesn't exist. It returns an error when a file can't
+// be read.
+func PlanConfig(dir, clientDir string) (Config, error) {
+	c := Config{dir: dir, files: map[string]string{}}
 	for _, plan := range []func(string, string) (ConfigEdit, string, error){
 		planMise, planAgent, planClientCheck, planDev, planCI, planAir,
 	} {
 		edit, content, err := plan(dir, clientDir)
 		if err != nil {
-			return nil, err
+			return Config{}, err
 		}
-		if edit.Applied {
-			name := filepath.Join(dir, filepath.FromSlash(edit.Path))
-			if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
-				return nil, err
-			}
-			if err := os.WriteFile(name, []byte(content), 0o644); err != nil {
-				return nil, err
-			}
-		}
-		edits = append(edits, edit)
+		c.Edits = append(c.Edits, edit)
+		c.files[edit.Path] = content
 	}
-	return edits, nil
+	return c, nil
 }
 
 func readConfig(dir, name string) (string, bool, error) {
@@ -351,7 +378,7 @@ func planFile(name, content string, defined []string, inserts []insertion) (Conf
 		}
 		content += in.Code + "\n"
 	}
-	edit.Applied = true
+	edit.Ready = true
 	return edit, content
 }
 
@@ -405,43 +432,6 @@ func tomlString(s string) string {
 	}
 	b.WriteByte('"')
 	return b.String()
-}
-
-func writeConfigLeft(w io.Writer, edits []ConfigEdit, after bool) error {
-	var b strings.Builder
-	for _, e := range edits {
-		if e.Applied {
-			continue
-		}
-		if after || b.Len() > 0 {
-			b.WriteString("\n")
-		}
-		these := "these edits"
-		if len(e.Inserts) == 1 {
-			these = "this edit"
-		}
-		fmt.Fprintf(&b, "Edited no %s: it %s. Make %s by hand:\n", e.Path, e.Reason(), these)
-		for _, in := range e.Inserts {
-			if in.Anchor == "" {
-				fmt.Fprintf(&b, "\n%s: %s\n", e.Path, in.Placement)
-			} else {
-				found := "found"
-				if !in.Found {
-					found = "missing"
-				}
-				fmt.Fprintf(&b, "\n%s, at %s (%s): %s\n", e.Path, in.Anchor, found, in.Placement)
-			}
-			for line := range strings.SplitSeq(in.Code, "\n") {
-				if line == "" {
-					b.WriteString("\n")
-					continue
-				}
-				fmt.Fprintf(&b, "\t%s\n", line)
-			}
-		}
-	}
-	_, err := io.WriteString(w, b.String())
-	return err
 }
 
 const toolsTable = `[tools]
