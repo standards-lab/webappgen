@@ -15,8 +15,8 @@
 # every run that a GitHub release has no assets. The starter's package pins and layer tags are
 # checked by the starter's own scripts/currency.sh, with its holds, in a project the CLI writes to
 # a scratch directory; its mise lines repeat the shared pins checked here, so only its package.json
-# lines are kept, and a failure of that script fails currency. Each workflow's actions, the release workflow's
-# included, are checked against their repositories' latest releases.
+# lines are kept, and a failure of that script fails currency. Each workflow's actions, the
+# release workflow's included, are checked against their repositories' latest releases.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOWORK=off

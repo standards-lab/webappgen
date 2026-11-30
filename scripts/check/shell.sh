@@ -5,9 +5,5 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 scripts/preflight.sh
 echo "check: shellcheck"
-files=()
-while IFS= read -r file; do files+=("$file"); done < <(
-  find scripts mise-tasks .agent -path .agent/state -prune -o -type f \
-    \( -name '*.sh' -o -path '*mise-tasks/*' \) -print | sort
-)
-shellcheck "${files[@]}"
+find scripts mise-tasks .agent -path .agent/state -prune -o -type f \
+  \( -name '*.sh' -o -path '*mise-tasks/*' \) -exec shellcheck {} +
