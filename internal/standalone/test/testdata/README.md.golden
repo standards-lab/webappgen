@@ -8,7 +8,7 @@ release tag and pins its toolchain with [mise](https://mise.jdx.dev).
 ```sh
 mise install       # the pinned tools; reads the network
 mise run install   # the pins and node_modules, from pnpm-lock.yaml; reads the network
-mise run check     # lint, types, the unit tier, the build, its size, and the browser tier
+mise run check     # lint, format, types, the unit tier, the build, its size, and the browser tier
 mise run dev       # serve the source with Vite's dev server, reloading on each change
 mise run preview   # build, then serve dist/ as a static host would
 mise run build     # build the app into dist/
@@ -19,9 +19,12 @@ Only `install` and `currency` read the network. No other task installs a missing
 `mise run install` when one is missing. `dev` and `preview` serve at Vite's default
 host and port; no check runs them. The check's size step is a report, with no budget.
 
-`check` runs the step scripts in `scripts/check/` in order, stopping at the first failure. Under
-`MISE_ENV=agent`, `mise.agent.toml` adds each step as a `check:<step>` task from
-`.agent/mise-tasks/`.
+`check` runs the step scripts in `scripts/check/` in order, stopping at the first failure:
+ESLint, Prettier, shellcheck, the source and test type-checks, the unit tier, the build, its size,
+and the browser tier. Under `MISE_ENV=agent`, `mise.agent.toml` adds each step as a
+`check:<step>` task from `.agent/mise-tasks/`, which runs that step alone.
+`.claude/settings.json` sets `MISE_ENV=agent` for Claude Code, so an agent has these tasks and a
+person's shell doesn't.
 
 The browser tier runs on Linux and macOS alone. On Linux the browser runs in a network namespace
 of its own, which needs util-linux's `unshare`, iproute2's `ip`, and unprivileged user namespaces;

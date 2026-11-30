@@ -13,7 +13,7 @@ release tag and pins its toolchain with [mise](https://mise.jdx.dev).
 ```sh
 mise install       # the pinned tools; reads the network
 mise run install   # the pins and node_modules, from pnpm-lock.yaml; reads the network
-mise run check     # lint, types, the unit tier, the build, its size, and the browser tier
+mise run check     # lint, format, types, the unit tier, the build, its size, and the browser tier
 {{- if eq .Kind "service-app"}}
 mise run build     # build the app into dist/, which the service embeds
 {{- else}}
@@ -38,9 +38,17 @@ service.
 host and port; no check runs them. The check's size step is a report, with no budget.
 {{- end}}
 
-`check` runs the step scripts in `scripts/check/` in order, stopping at the first failure. Under
-`MISE_ENV=agent`, `mise.agent.toml` adds each step as a `check:<step>` task from
-`.agent/mise-tasks/`.
+`check` runs the step scripts in `scripts/check/` in order, stopping at the first failure:
+ESLint, Prettier, shellcheck, the source and test type-checks, the unit tier, the build, its size,
+and the browser tier. Under `MISE_ENV=agent`, `mise.agent.toml` adds each step as a
+`check:<step>` task from `.agent/mise-tasks/`, which runs that step alone.
+{{- if eq .Kind "service-app"}}
+The service's `.claude/settings.json` sets `MISE_ENV=agent` for Claude Code, so an agent has these
+tasks and a person's shell doesn't.
+{{- else}}
+`.claude/settings.json` sets `MISE_ENV=agent` for Claude Code, so an agent has these tasks and a
+person's shell doesn't.
+{{- end}}
 
 The browser tier runs on Linux and macOS alone. On Linux the browser runs in a network namespace
 of its own, which needs util-linux's `unshare`, iproute2's `ip`, and unprivileged user namespaces;
