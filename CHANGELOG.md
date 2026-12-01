@@ -21,6 +21,11 @@ changelog; this one records the CLI's.
   half-written build. `scripts/dev.sh` runs air alone, and `dev` no longer depends on
   `client:build`.
 - The written project takes `@standards-lab/web-components` v0.3.0 and globals 17.15.0.
+- The written project takes `@standards-lab/web-foundation` v0.5.0 and
+  `@standards-lab/web-components` v0.4.0. Its page is exactly the viewport's height, and `<main>`
+  is its scroll region in place of the document. The Help and Settings dialogs hold
+  `sl-shortcuts` and `sl-settings` in the foundation's `.dialog-body`, so on a short screen the
+  dialog stays on it, its header in view, while the body scrolls.
 
 ## [v0.3.0] - 2026-11-30
 
