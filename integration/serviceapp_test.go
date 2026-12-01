@@ -269,9 +269,12 @@ func TestNewServiceApp_WritesTheClient(t *testing.T) {
 			`run = ["bash scripts/check/client.sh", "bash scripts/check.sh"]`, `run = "bash scripts/dev.sh"`},
 		"mise.agent.toml":          {`run = "bash scripts/check/client.sh"`},
 		"scripts/check/client.sh":  {"\nmise -C web/My-UI run build\nmise -C web/My-UI run check\n"},
-		"scripts/dev.sh":           {"\n(mise -C web/My-UI exec -- pnpm exec vite build --watch) &\n"},
+		"scripts/dev.sh":           {"\nexec air\n"},
 		".github/workflows/ci.yml": {"          mise -C web/My-UI install\n", "          mise -C web/My-UI run build\n"},
-		".air.toml":                {`"web/My-UI/node_modules", "web/My-UI/src", "web/My-UI/test", "web/My-UI/scripts"`},
+		".air.toml": {
+			`cmd = "mise -C web/My-UI run build && go build -o ./tmp/main ./cmd/server"`,
+			`"web/My-UI/dist", "web/My-UI/node_modules", "web/My-UI/test", "web/My-UI/scripts"`,
+		},
 	} {
 		content := read(t, dir, name)
 		for _, want := range wants {

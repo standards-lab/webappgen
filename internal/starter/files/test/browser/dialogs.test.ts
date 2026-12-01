@@ -2,7 +2,9 @@
 // button's data-keys, open the Help and Settings dialogs as modals; Help, fit to its content,
 // lists both keys in its sl-shortcuts, and Settings, wide, lists every built-in profile in its
 // sl-settings. Escape, and each dialog's Close, close it with no script of the app's, and focus
-// returns to the button that opened it, whether focused before its key or clicked.
+// returns to the button that opened it, whether focused before its key or clicked. On a screen
+// too short for its content, each dialog stays on the screen with its header in view while its
+// .dialog-body scrolls.
 
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -156,4 +158,47 @@ test("Settings lists every built-in profile: four colors, two spaces, two types"
     space: ["regular", "compact"],
     type: ["mono", "sans"],
   });
+});
+
+test("on a short screen, each dialog stays on it, its header in view, while its body scrolls", async (t) => {
+  const page = await open(t);
+  await page.cdp("Emulation.setDeviceMetricsOverride", {
+    width: 390,
+    height: 200,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await until(page, "window.innerHeight === 200");
+  for (const dialog of DIALOGS) {
+    await press(page, dialog.key);
+    await until(page, `document.querySelector("#${dialog.id}").open`);
+    const layout: {
+      top: number;
+      bottom: number;
+      dialogScrolls: boolean;
+      bodyScrolls: boolean;
+      headerShift: number;
+    } = await page.evaluate(`(() => {
+      const dialog = document.querySelector("#${dialog.id}");
+      const header = dialog.querySelector(":scope > .dialog-header");
+      const body = dialog.querySelector(":scope > .dialog-body");
+      const box = dialog.getBoundingClientRect();
+      const before = header.getBoundingClientRect().top;
+      body.scrollTop = body.scrollHeight;
+      return {
+        top: box.top,
+        bottom: window.innerHeight - box.bottom,
+        dialogScrolls: dialog.scrollHeight > dialog.clientHeight,
+        bodyScrolls: body.scrollTop > 0,
+        headerShift: header.getBoundingClientRect().top - before,
+      };
+    })()`);
+    assert.ok(layout.top >= 0, `${dialog.name} starts on the screen`);
+    assert.ok(layout.bottom >= 0, `${dialog.name} ends on the screen`);
+    assert.equal(layout.dialogScrolls, false, `${dialog.name} itself doesn't scroll`);
+    assert.equal(layout.bodyScrolls, true, `${dialog.name}'s body scrolls`);
+    assert.equal(layout.headerShift, 0, `${dialog.name}'s header stays in view`);
+    await press(page, "Escape");
+    await until(page, `!document.querySelector("#${dialog.id}").open`);
+  }
 });

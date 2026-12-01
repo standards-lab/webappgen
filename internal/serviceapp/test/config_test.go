@@ -94,10 +94,10 @@ func TestPlanConfig_QuotesTheClientDir(t *testing.T) {
 		serviceapp.ClientCheckFile: {
 			"\nmise -C 'web/My \"UI\"' run build\nmise -C 'web/My \"UI\"' run check\n",
 		},
-		serviceapp.DevFile: {"\n(mise -C 'web/My \"UI\"' exec -- pnpm exec vite build --watch) &\n"},
-		serviceapp.CIFile:  {"          mise -C 'web/My \"UI\"' install\n"},
+		serviceapp.CIFile: {"          mise -C 'web/My \"UI\"' install\n"},
 		serviceapp.AirFile: {
-			`exclude_dir = ["tmp", "bin", "web/My \"UI\"/node_modules", "web/My \"UI\"/src", "web/My \"UI\"/test", "web/My \"UI\"/scripts"]`,
+			`cmd = "mise -C 'web/My \"UI\"' run build && go build -o ./tmp/main ./cmd/server"`,
+			`exclude_dir = ["tmp", "bin", "web/My \"UI\"/dist", "web/My \"UI\"/node_modules", "web/My \"UI\"/test", "web/My \"UI\"/scripts"]`,
 		},
 	} {
 		content := readFile(t, dir, name)

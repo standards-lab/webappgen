@@ -136,19 +136,20 @@ func (c Config) Write() error {
 // [MiseFile] gains [AirTool], at the start of [tools]; a check that runs
 // [ClientCheckFile] before the template's scripts/check.sh; a client:build
 // task, the client's mise run build run in its directory with mise -C,
-// which build, integration, and serve depend on; and a dev task, after
-// client:build, which runs [DevFile]. [AgentFile], the agent profile,
-// gains a check:client task, which runs [ClientCheckFile], and its test
-// task depends on client:build. [ClientCheckFile], written whole, is the
-// check's client step: the client's mise run build, then its mise run
-// check, each run in its directory with mise -C. [DevFile], written whole,
-// runs the client's vite build --watch beside air. [CIFile]'s check and
-// integration jobs gain steps that install the client, its tools and its
-// packages, and build it, before they check or test; the check job also
-// allows unprivileged user namespaces, which the client's browser tier
-// runs its browser in, before it checks. [AirFile], written whole,
-// rebuilds the server into tmp/main on each Go, JS, and CSS change,
-// outside the client's sources, tests, scripts, and node_modules.
+// which build, integration, and serve depend on; and a dev task, which
+// runs [DevFile]. [AgentFile], the agent profile, gains a check:client
+// task, which runs [ClientCheckFile], and its test task depends on
+// client:build. [ClientCheckFile], written whole, is the check's client
+// step: the client's mise run build, then its mise run check, each run in
+// its directory with mise -C. [DevFile], written whole, runs air.
+// [CIFile]'s check and integration jobs gain steps that install the
+// client, its tools and its packages, and build it, before they check or
+// test; the check job also allows unprivileged user namespaces, which the
+// client's browser tier runs its browser in, before it checks. [AirFile],
+// written whole, builds the client with its mise run build, then the
+// server into tmp/main, on each Go, TS, and CSS change outside the
+// client's dist/, node_modules, tests, and scripts, so a client build
+// never triggers one.
 //
 // Each edit's anchors are the text the pinned template holds where the
 // edit goes: the tables it adds a pin or a dependency to or whose run it
@@ -190,9 +191,9 @@ func planMise(dir, clientDir string) (ConfigEdit, string, error) {
 			"description = " + tomlString("Build the web client in "+clientDir+" with its own mise run build") + "\n" +
 			"run = " + tomlString("mise -C "+project.ShellQuote(clientDir)+" run build"),
 		"[tasks.dev]\n" +
-			"description = " + tomlString("Run the dev loop, "+DevFile+", after client:build: vite build --watch in "+clientDir+
-			" beside air, which rebuilds and restarts the server on each Go, JS, and CSS change (.air.toml)") + "\n" +
-			"depends = [\"client:build\"]\n" +
+			"description = " + tomlString("Run the dev loop, "+DevFile+": air, which builds the web client in "+clientDir+
+			", then the server, and on each change to the client's sources or the service's Go rebuilds both and restarts the server "+
+			"(.air.toml)") + "\n" +
 			"run = " + tomlString("bash "+DevFile),
 	}
 	check := "description = " + tomlString("Build the web client in "+clientDir+" and run its own check ("+ClientCheckFile+"), "+
@@ -269,15 +270,11 @@ func planClientCheck(dir, clientDir string) (ConfigEdit, string, error) {
 
 func planDev(dir, clientDir string) (ConfigEdit, string, error) {
 	return planScript(dir, DevFile, "#!/usr/bin/env bash\n"+
-		"# The dev loop, which mise run dev runs after building the web client: the client's vite build\n"+
-		"# --watch beside air, which rebuilds and restarts the server on each Go, JS, and CSS change\n"+
-		"# (.air.toml). Interrupting it stops both.\n"+
+		"# The dev loop, which mise run dev runs: air, which builds the web client, then the server, and\n"+
+		"# restarts the server on each change to the client's sources or the service's Go (.air.toml).\n"+
 		"set -eu\n"+
 		"cd \"$(dirname \"$0\")/..\"\n"+
-		"trap 'kill 0' EXIT INT TERM\n"+
-		"(mise -C "+project.ShellQuote(clientDir)+" exec -- pnpm exec vite build --watch) &\n"+
-		"air &\n"+
-		"wait")
+		"exec air")
 }
 
 func planScript(dir, name, text string) (ConfigEdit, string, error) {
@@ -327,22 +324,23 @@ func jobSteps(name, job, before, steps string) insertion {
 
 func planAir(dir, clientDir string) (ConfigEdit, string, error) {
 	excludes := []string{"tmp", "bin"}
-	for _, sub := range []string{"node_modules", "src", "test", "scripts"} {
+	for _, sub := range []string{"dist", "node_modules", "test", "scripts"} {
 		excludes = append(excludes, path.Join(clientDir, sub))
 	}
 	for i, e := range excludes {
 		excludes[i] = tomlString(e)
 	}
+	build := "mise -C " + project.ShellQuote(clientDir) + " run build && go build -o ./tmp/main ./cmd/server"
 	return planScript(dir, AirFile, "# The service's live reload under air, which mise run dev runs.\n"+
 		"root = \".\"\n"+
 		"tmp_dir = \"tmp\"\n"+
 		"\n"+
 		"[build]\n"+
 		"bin = \"./tmp/main\"\n"+
-		"cmd = \"go build -o ./tmp/main ./cmd/server\"\n"+
+		"cmd = "+tomlString(build)+"\n"+
 		"delay = 1000\n"+
 		"exclude_dir = ["+strings.Join(excludes, ", ")+"]\n"+
-		"include_ext = [\"go\", \"js\", \"css\"]\n"+
+		"include_ext = [\"go\", \"ts\", \"css\"]\n"+
 		"kill_delay = 500\n"+
 		"send_interrupt = true\n"+
 		"\n"+

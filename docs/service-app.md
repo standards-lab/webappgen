@@ -18,15 +18,15 @@ flags.
   `internal/app/app.go` and `internal/app/server.go` gain the calls that define and mount it.
 - **`mise.toml`**: the air pin, a `check` that runs `scripts/check/client.sh` before the
   template's `scripts/check.sh`, and two tasks. `client:build` runs the client's `mise run build`,
-  and `build`, `integration`, and `serve` depend on it. `dev`, after `client:build`, runs
-  `scripts/dev.sh`.
+  and `build`, `integration`, and `serve` depend on it. `dev` runs `scripts/dev.sh`.
 - **`mise.agent.toml`**: the agent profile's `check:client`, which runs `scripts/check/client.sh`,
   and a dependency of its `test` on `client:build`.
 - **`scripts/check/client.sh`**: the check's client step, which runs the client's
   `mise run build`, then its `mise run check`.
-- **`scripts/dev.sh`**: the dev loop, the client's `vite build --watch` beside air.
-- **`.air.toml`**: air's live reload of the service for `dev`, rebuilding and restarting it on
-  each Go, JS, and CSS change.
+- **`scripts/dev.sh`**: the dev loop, air.
+- **`.air.toml`**: air's live reload of the service for `dev`. Its build command runs the client's
+  `mise run build`, then `go build`, and it reruns on each Go, TS, and CSS change outside the
+  client's `dist/`, `node_modules/`, tests, and scripts, so the client build never retriggers it.
 - **`.github/workflows/ci.yml`**: steps in the check and integration jobs that install the
   client's tools and packages and build it before they check or test, and a step in the check job
   that allows unprivileged user namespaces, which the client's browser tier runs its browser in.

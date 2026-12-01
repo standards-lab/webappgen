@@ -129,10 +129,10 @@ every edit, and exits 1, running no install step.
 [docs/service-app.md](docs/service-app.md) details each file and the printed edits.
 
 In the service, `mise run check` builds and checks the client, then checks the service;
-`mise run serve` builds the client, then runs the service; and `mise run dev` builds the client,
-then rebuilds it on each change with `vite build --watch` while air rebuilds and restarts the
-service. Under `MISE_ENV=agent`, which the service's `.claude/settings.json` sets, `check:client`
-runs the client's step alone.
+`mise run serve` builds the client, then runs the service; and `mise run dev` runs air, which
+rebuilds the client and the service, then restarts the service, whenever the client's sources or
+the service's Go change. Under `MISE_ENV=agent`, which the service's `.claude/settings.json` sets,
+`check:client` runs the client's step alone.
 
 ## Deploy a service app
 
