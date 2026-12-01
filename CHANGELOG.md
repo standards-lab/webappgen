@@ -15,6 +15,11 @@ changelog; this one records the CLI's.
   check's scripts and tasks, and by hand. Pull requests run the Linux check alone, so none waits
   on GitHub's macOS runner queue.
 - The node and pnpm pins, the CLI's and the written project's, 26.14.0 and 12.25.1.
+- The service-app kind's dev loop drops `vite build --watch`. Its `.air.toml` builds the client
+  with its `mise run build` before `go build`, watches the client's sources and the service's Go,
+  TS, and CSS, and excludes the client's `dist/` and `node_modules/`, so air never restarts on a
+  half-written build. `scripts/dev.sh` runs air alone, and `dev` no longer depends on
+  `client:build`.
 - The written project takes `@standards-lab/web-components` v0.3.0 and globals 17.15.0.
 
 ## [v0.3.0] - 2026-11-30

@@ -4,10 +4,10 @@ tmp_dir = "tmp"
 
 [build]
 bin = "./tmp/main"
-cmd = "go build -o ./tmp/main ./cmd/server"
+cmd = "mise -C client run build && go build -o ./tmp/main ./cmd/server"
 delay = 1000
-exclude_dir = ["tmp", "bin", "client/node_modules", "client/src", "client/test", "client/scripts"]
-include_ext = ["go", "js", "css"]
+exclude_dir = ["tmp", "bin", "client/dist", "client/node_modules", "client/test", "client/scripts"]
+include_ext = ["go", "ts", "css"]
 kill_delay = 500
 send_interrupt = true
 

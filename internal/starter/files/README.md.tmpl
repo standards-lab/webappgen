@@ -30,9 +30,9 @@ Only `install` and `currency` read the network. No other task installs a missing
 check needs no Go: its browser tier serves the build behind the shell `NewClient` renders.
 
 The client has no dev server or preview of its own: the service serves it. In the service's root,
-`mise run serve` builds the client, then runs the service, and `mise run dev` builds the client,
-then rebuilds it on each change with `vite build --watch` while air rebuilds and restarts the
-service.
+`mise run serve` builds the client, then runs the service, and `mise run dev` runs air, which
+builds the client, then the service, and does both again and restarts the service on each change to
+the client's sources or the service's Go.
 {{- else}}
 `mise run install` when one is missing. `dev` and `preview` serve at Vite's default
 host and port; no check runs them. The check's size step is a report, with no budget.
