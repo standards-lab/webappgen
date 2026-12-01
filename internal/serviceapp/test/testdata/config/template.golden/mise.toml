@@ -53,5 +53,5 @@ description = "Build the web client in client with its own mise run build"
 run = "mise -C client run build"
 
 [tasks.dev]
-description = "Run the dev loop, scripts/dev.sh: air, which builds the web client in client, then the server, and rebuilds and restarts it on each change to the client's sources or the service's Go (.air.toml)"
+description = "Run the dev loop, scripts/dev.sh: air, which builds the web client in client, then the server, and on each change to the client's sources or the service's Go rebuilds both and restarts the server (.air.toml)"
 run = "bash scripts/dev.sh"

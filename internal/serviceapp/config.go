@@ -192,7 +192,7 @@ func planMise(dir, clientDir string) (ConfigEdit, string, error) {
 			"run = " + tomlString("mise -C "+project.ShellQuote(clientDir)+" run build"),
 		"[tasks.dev]\n" +
 			"description = " + tomlString("Run the dev loop, "+DevFile+": air, which builds the web client in "+clientDir+
-			", then the server, and rebuilds and restarts it on each change to the client's sources or the service's Go "+
+			", then the server, and on each change to the client's sources or the service's Go rebuilds both and restarts the server "+
 			"(.air.toml)") + "\n" +
 			"run = " + tomlString("bash "+DevFile),
 	}
