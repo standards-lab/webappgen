@@ -8,6 +8,13 @@ changelog; this one records the CLI's.
 
 ## [Unreleased]
 
+### Changed
+
+- The `macos` job moves out of CI into its own workflow, `macos.yml`, which runs only on a push to
+  main that changes the toolchain and browser pins, the starter's pins and browser tier, or the
+  check's scripts and tasks, and by hand. Pull requests run the Linux check alone, so none waits
+  on GitHub's macOS runner queue.
+
 ## [v0.3.0] - 2026-11-30
 
 The written project takes the agent layout: a person runs one `check`, a file task running the

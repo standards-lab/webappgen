@@ -1,4 +1,4 @@
-# The check on every push to main and every pull request, on Linux and on macOS.
+# The check on every push to main and every pull request, on Linux. macos.yml runs it on macOS.
 
 name: CI
 
@@ -21,19 +21,6 @@ jobs:
 
       - name: Allow the browser's network namespace
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-
-      - name: mise run check
-        run: mise run check
-
-  macos:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-
-      - uses: jdx/mise-action@v5.4.0
-
-      - name: mise run install
-        run: mise run install
 
       - name: mise run check
         run: mise run check
