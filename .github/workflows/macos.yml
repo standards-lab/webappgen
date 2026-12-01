@@ -1,0 +1,33 @@
+# The check on macOS, on a push to main that changes what differs there: the pinned toolchain and
+# browser downloads, the starter's pins and browser tier, the check's scripts and tasks, and this
+# workflow. Run it by hand to prove any other commit on macOS.
+
+name: macOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - mise.toml
+      - mise.agent.toml
+      - mise-tasks/**
+      - scripts/**
+      - internal/starter/files/mise.toml.tmpl
+      - internal/starter/files/package.json.tmpl
+      - internal/starter/files/pnpm-lock.yaml
+      - .github/workflows/macos.yml
+  workflow_dispatch:
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: jdx/mise-action@v5.4.0
+
+      - name: mise run install
+        run: mise run install
+
+      - name: mise run check
+        run: mise run check
