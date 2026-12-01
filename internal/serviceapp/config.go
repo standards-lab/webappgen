@@ -137,19 +137,19 @@ func (c Config) Write() error {
 // [ClientCheckFile] before the template's scripts/check.sh; a client:build
 // task, the client's mise run build run in its directory with mise -C,
 // which build, integration, and serve depend on; and a dev task, which
-// runs [DevFile]. [AgentFile], the agent profile,
-// gains a check:client task, which runs [ClientCheckFile], and its test
-// task depends on client:build. [ClientCheckFile], written whole, is the
-// check's client step: the client's mise run build, then its mise run
-// check, each run in its directory with mise -C. [DevFile], written whole,
-// runs air. [CIFile]'s check and
-// integration jobs gain steps that install the client, its tools and its
-// packages, and build it, before they check or test; the check job also
-// allows unprivileged user namespaces, which the client's browser tier
-// runs its browser in, before it checks. [AirFile], written whole,
-// builds the client with its mise run build, then the server into
-// tmp/main, on each Go, TS, and CSS change outside the client's dist/,
-// node_modules, tests, and scripts, so a client build never triggers one.
+// runs [DevFile]. [AgentFile], the agent profile, gains a check:client
+// task, which runs [ClientCheckFile], and its test task depends on
+// client:build. [ClientCheckFile], written whole, is the check's client
+// step: the client's mise run build, then its mise run check, each run in
+// its directory with mise -C. [DevFile], written whole, runs air.
+// [CIFile]'s check and integration jobs gain steps that install the
+// client, its tools and its packages, and build it, before they check or
+// test; the check job also allows unprivileged user namespaces, which the
+// client's browser tier runs its browser in, before it checks. [AirFile],
+// written whole, builds the client with its mise run build, then the
+// server into tmp/main, on each Go, TS, and CSS change outside the
+// client's dist/, node_modules, tests, and scripts, so a client build
+// never triggers one.
 //
 // Each edit's anchors are the text the pinned template holds where the
 // edit goes: the tables it adds a pin or a dependency to or whose run it

@@ -18,8 +18,7 @@ flags.
   `internal/app/app.go` and `internal/app/server.go` gain the calls that define and mount it.
 - **`mise.toml`**: the air pin, a `check` that runs `scripts/check/client.sh` before the
   template's `scripts/check.sh`, and two tasks. `client:build` runs the client's `mise run build`,
-  and `build`, `integration`, and `serve` depend on it. `dev` runs
-  `scripts/dev.sh`.
+  and `build`, `integration`, and `serve` depend on it. `dev` runs `scripts/dev.sh`.
 - **`mise.agent.toml`**: the agent profile's `check:client`, which runs `scripts/check/client.sh`,
   and a dependency of its `test` on `client:build`.
 - **`scripts/check/client.sh`**: the check's client step, which runs the client's
