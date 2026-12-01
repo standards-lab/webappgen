@@ -8,24 +8,32 @@ changelog; this one records the CLI's.
 
 ## [Unreleased]
 
+## [v0.4.0] - 2026-12-01
+
+The written project takes web-foundation v0.5.0 and web-components v0.4.0: its page is exactly the
+viewport's height, with `<main>` its scroll region, and the Help and Settings dialogs keep their
+headers in view while their bodies scroll. The service-app kind's dev loop builds the client
+before `go build` under air alone, and the CLI and the written project take Node.js 26.14.0 and
+pnpm 12.25.1.
+
 ### Changed
 
-- The `macos` job moves out of CI into its own workflow, `macos.yml`, which runs only on a push to
-  main that changes the toolchain and browser pins, the starter's pins and browser tier, or the
-  check's scripts and tasks, and by hand. Pull requests run the Linux check alone, so none waits
-  on GitHub's macOS runner queue.
-- The CLI and the written project take Node.js 26.14.0 and pnpm 12.25.1.
-- The service-app kind's dev loop drops `vite build --watch`. Its `.air.toml` runs the client's
-  `mise run build` before `go build`, watches the Go, TS, and CSS files of the client's sources and
-  the service, and excludes the client's `dist/` and `node_modules/`, so air never restarts on a
-  half-written build. `scripts/dev.sh` runs air alone, and `dev` no longer depends on
-  `client:build`.
-- The written project takes `@standards-lab/web-components` v0.3.0 and globals 17.15.0.
 - The written project takes `@standards-lab/web-foundation` v0.5.0 and
   `@standards-lab/web-components` v0.4.0. Its page is exactly the viewport's height, and `<main>`
   is its scroll region in place of the document. The Help and Settings dialogs hold
   `sl-shortcuts` and `sl-settings` in the foundation's `.dialog-body`, so on a short screen the
   dialog stays on it, its header in view, while the body scrolls.
+- The service-app kind's dev loop drops `vite build --watch`. Its `.air.toml` runs the client's
+  `mise run build` before `go build`, watches the Go, TS, and CSS files of the client's sources and
+  the service, and excludes the client's `dist/` and `node_modules/`, so air never restarts on a
+  half-written build. `scripts/dev.sh` runs air alone, and `dev` no longer depends on
+  `client:build`.
+- The CLI and the written project take Node.js 26.14.0 and pnpm 12.25.1, and the written project
+  takes globals 17.15.0.
+- The `macos` job moves out of CI into its own workflow, `macos.yml`, which runs only on a push to
+  main that changes the toolchain and browser pins, the starter's pins and browser tier, or the
+  check's scripts and tasks, and by hand. Pull requests run the Linux check alone, so none waits
+  on GitHub's macOS runner queue.
 
 ## [v0.3.0] - 2026-11-30
 
@@ -173,7 +181,8 @@ copied file; the spike is archived and never a dependency. The module depends on
   on amd64 and arm64, and publishes `webappgen-vX.Y.Z-<os>-<arch>.tar.gz` archives and their
   `SHA256SUMS` on the GitHub release, so `mise use github:standards-lab/webappgen` installs it.
 
-[Unreleased]: https://github.com/standards-lab/webappgen/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/standards-lab/webappgen/compare/v0.4.0...HEAD
+[v0.4.0]: https://github.com/standards-lab/webappgen/compare/v0.3.0...v0.4.0
 [v0.3.0]: https://github.com/standards-lab/webappgen/compare/v0.2.1...v0.3.0
 [v0.2.1]: https://github.com/standards-lab/webappgen/compare/v0.2.0...v0.2.1
 [v0.2.0]: https://github.com/standards-lab/webappgen/compare/v0.1.0...v0.2.0
