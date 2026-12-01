@@ -20,8 +20,10 @@ applies. webappgen is a Web Elemental member that ships a Go binary
   it names (`architecture/principles/validation-first.md`).
 - The app's entry is its composition root: it reads the config and wires the router over the
   page, and no view constructs what it uses (`architecture/principles/composition-root.md`).
-- The app binds single keys only, for critical operations, never chords, and ignores them inside
-  text fields; a component binds none.
+- The app binds its header's keys, `?` Help and `s` Settings, by their `data-keys` with the
+  foundation's keys module (`architecture/standards/web-elemental/principles/app-keys.md`).
+- The Help dialog opens on its heading and the Settings dialog on `sl-settings`' checked radio
+  (`architecture/standards/web-elemental/principles/dialog-focus.md`).
 
 ## Go CLI
 
