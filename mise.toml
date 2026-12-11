@@ -49,6 +49,6 @@ description = "Format all Go source"
 run = "gofmt -w ."
 
 [tasks.currency]
-description = "Report every mise tool, the go directive, toolchain line, and direct requirements, and each action pin behind its latest, a held one with its reason (scripts/currency.sh report), then the service-app kind's template and gonew pins and the starter's package pins and layer tags (scripts/currency-written.sh), exiting nonzero if either reports a trailing pin or fails; reads the network and writes nothing"
+description = "Report every mise tool, the go directive, toolchain line, and direct requirements, and each action pin behind its latest, a held one with its reason (scripts/currency.sh report), then the service-app kind's template and gonew pins and the starter's package pins and layer tags (scripts/currency-written.sh), exiting nonzero if either reports a trailing pin or fails; reads the network and writes nothing. There is no upgrade task: the starter copies the CLI's tool pins, and Chrome's checksums are taken by hand"
 run = "status=0; scripts/currency.sh report || status=1; scripts/currency-written.sh || status=1; exit $status"
 quiet = true
