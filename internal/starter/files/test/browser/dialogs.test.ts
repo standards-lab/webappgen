@@ -164,7 +164,6 @@ test("Settings lists every built-in profile and the code lines: four colors, thr
 
 test("a code-lines choice in Settings is on the root and stored at once", async (t) => {
   const page = await open(t);
-  t.after(() => page.evaluate("localStorage.clear()").catch(() => {}));
   await press(page, "s");
   await until(page, `document.querySelector("#settings").open`);
   const choose = (value: string): Promise<unknown> =>
@@ -175,10 +174,14 @@ test("a code-lines choice in Settings is on the root and stored at once", async 
       root: document.documentElement.getAttribute("data-code-lines"),
       stored: JSON.parse(localStorage.getItem("web-foundation.preferences")).codeLines,
     })`);
-  await choose("scroll");
-  assert.deepEqual(await state(), { root: "scroll", stored: "scroll" });
-  await choose("wrap");
-  assert.deepEqual(await state(), { root: null, stored: "wrap" });
+  try {
+    await choose("scroll");
+    assert.deepEqual(await state(), { root: "scroll", stored: "scroll" });
+    await choose("wrap");
+    assert.deepEqual(await state(), { root: null, stored: "wrap" });
+  } finally {
+    await page.evaluate("localStorage.clear()");
+  }
 });
 
 for (const width of [1280, 390]) {
