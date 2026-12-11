@@ -142,7 +142,7 @@ func TestNewServiceApp_WithoutGo(t *testing.T) {
 		t.Errorf("code = %d, want %d; stderr = %q", res.Code, process.ExitFailure, res.Stderr)
 	}
 	want := "webappgen new service-app: go isn't on PATH: install Go (https://go.dev/dl), then run " +
-		"go run golang.org/x/tools/cmd/gonew@v0.53.0 github.com/standards-lab/go-web-sdk-template/template@v0.17.0 " +
+		"go run golang.org/x/tools/cmd/gonew@v0.54.0 github.com/standards-lab/go-web-sdk-template/template@v0.18.0 " +
 		"example.com/demo " + dir + "\n"
 	if res.Stderr != want {
 		t.Errorf("stderr = %q, want %q", res.Stderr, want)

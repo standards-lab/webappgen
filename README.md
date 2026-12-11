@@ -75,9 +75,10 @@ with web-icons' glyphs:
 
 - **Help**, on the ? key, opens a dialog listing the page's keyboard shortcuts
   (web-components' `sl-shortcuts`).
-- **Settings**, on the S key, opens a dialog to choose the color, space, and type profiles
-  (web-components' `sl-settings`). A choice applies and is stored at once, and the stored choice
-  applies before first paint on every later visit.
+- **Settings**, on the S key, opens a dialog of five rows (web-components' `sl-settings`): the
+  color, scheme, space, and type of the theme, and Code lines, whether a code block's long lines
+  wrap or scroll. A choice applies and is stored at once, and the stored choice applies before
+  first paint on every later visit.
 
 Each dialog closes on its Close button or Escape. The page ignores ? and S inside a text field.
 The written project's own `README.md` documents its tasks, its config, deploying it, and how it is
@@ -177,11 +178,9 @@ in each package's `test/`, with fixtures in `test/testdata/`. golangci-lint's te
 only an `export_test.go`, and only to export a clock or probe hook the API can't reach
 deterministically.
 
-The root `mise.toml` pins every tool the starter's `internal/starter/files/mise.toml.tmpl` pins,
-each entry as the starter writes it, and air as the service-app kind's `mise.toml` edit pins it; a
-unit test holds them equal. Bump a shared tool in both files at once; bumping chrome-headless-shell
-also takes each platform's sha256 and size from its download, by hand, in both. A changed starter
-package regenerates `internal/starter/files/pnpm-lock.yaml` with the pinned pnpm.
+[docs/pins.md](docs/pins.md) says which pins move together, how a bump is made, and what
+`mise run currency` reports. There is no `mise run upgrade`: the starter copies the CLI's tool
+pins, and Chrome's checksums are taken by hand.
 
 A release is a `vX.Y.Z` tag pushed on main's merge commit, with its `CHANGELOG.md` section; the
 release workflow tags nothing. It refuses a tag whose commit isn't on main, checks, and builds

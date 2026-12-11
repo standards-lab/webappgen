@@ -371,6 +371,31 @@ func TestInjectServiceApp_LeavesADifferingServiceUnedited(t *testing.T) {
 			},
 		},
 		{
+			name: "a v0.17.0 copy",
+			setup: func(t *testing.T, dir string) {
+				v017 := projecttest.File(t, "internal/serviceapp/test/testdata/config/template-v0.17.0")
+				for _, name := range []string{"mise.toml", ".github/workflows/ci.yml"} {
+					old := read(t, v017, name)
+					must(t, os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(old), 0o644))
+				}
+			},
+			reason: "mise.toml lacks [tools] as go-web-sdk-template has it; " +
+				".github/workflows/ci.yml lacks the check job, the integration job as go-web-sdk-template has it",
+			wants: []string{
+				"\ninternal/app/app.go, at " + serviceapp.AnchorImports + " (found): add these imports to it\n",
+				"\ninternal/app/server.go, at " + serviceapp.AnchorRouter + " (found): insert this call before it\n",
+				"\nmise.toml, at [tools] (missing): add this pin at its start\n\t" + serviceapp.AirTool + "\n",
+				"\nmise.toml, at [tasks.check] (found): replace its description and run with these lines\n",
+				"\nmise.toml, at [tasks.serve] (found): add this line after its header\n",
+				"\nmise.agent.toml, at [tasks.test] (found): add this line after its header\n",
+				"\nscripts/check/client.sh: write it with this text\n",
+				"\nscripts/dev.sh: write it with this text\n",
+				"\n.github/workflows/ci.yml, at the check job (missing): insert these steps before its mise run check step\n",
+				"\n.github/workflows/ci.yml, at the integration job (missing): insert these steps before its go test -tags integration step\n",
+				"\n.air.toml: write it with this text\n",
+			},
+		},
+		{
 			name: "the dev script exists",
 			setup: func(t *testing.T, dir string) {
 				must(t, os.WriteFile(filepath.Join(dir, "scripts", "dev.sh"), []byte("#!/usr/bin/env bash\nair\n"), 0o644))
@@ -387,7 +412,7 @@ func TestInjectServiceApp_LeavesADifferingServiceUnedited(t *testing.T) {
 				change(t, dir, "mise.toml", `jq = "1.8.2"`, `jq = "1.8.3"`)
 				change(t, dir, "mise.toml", "[tasks.build]\n", "[tasks.build]\n# kept\n")
 				must(t, os.WriteFile(filepath.Join(dir, "mise.toml"), []byte(read(t, dir, "mise.toml")+"\n[tasks.dev]\nrun = \"air\"\n"), 0o644))
-				change(t, dir, ".github/workflows/ci.yml", "jdx/mise-action@v5.4.0", "jdx/mise-action@v5.3.0")
+				change(t, dir, ".github/workflows/ci.yml", "jdx/mise-action@v5.6.0", "jdx/mise-action@v5.5.0")
 				must(t, os.MkdirAll(filepath.Join(dir, "scripts", "check"), 0o755))
 				must(t, os.WriteFile(filepath.Join(dir, "scripts", "check", "client.sh"), []byte("#!/usr/bin/env bash\n"), 0o644))
 				must(t, os.WriteFile(filepath.Join(dir, ".air.toml"), []byte("root = \".\"\n"), 0o644))
