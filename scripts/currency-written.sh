@@ -7,10 +7,9 @@
 # The service-app kind's pins, its template and gonew's x/tools, are read from their constants by
 # scripts/service-pins.sh and checked against their modules' latest. The starter's package pins and
 # layer tags are checked by the starter's own scripts/currency.sh, with its holds, in a project the
-# CLI writes to a scratch directory; its mise lines repeat the CLI's pins, which
-# scripts/currency.sh checks, so only its package.json lines are kept, and a failure of that
-# script fails this one. Each scan captures its command's output in a variable before reading it,
-# so under set -e a scan command that fails fails currency instead of reporting nothing.
+# CLI writes to a scratch directory. Of its report, only the package.json lines are kept, since
+# its mise lines repeat the CLI's pins that scripts/currency.sh checks; a failure of that script
+# fails this one. A scan command that fails fails currency.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOWORK=off
