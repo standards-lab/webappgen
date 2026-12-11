@@ -22,10 +22,10 @@ import (
 const (
 	// TemplatePin is the go-web-sdk-template module the service is copied
 	// from, at the version copied, as module@version.
-	TemplatePin = "github.com/standards-lab/go-web-sdk-template/template@v0.17.0"
+	TemplatePin = "github.com/standards-lab/go-web-sdk-template/template@v0.18.0"
 	// ToolsPin is the golang.org/x/tools module whose cmd/gonew copies the
 	// template, at the version run, as module@version.
-	ToolsPin = "golang.org/x/tools@v0.53.0"
+	ToolsPin = "golang.org/x/tools@v0.54.0"
 )
 
 //go:embed all:files

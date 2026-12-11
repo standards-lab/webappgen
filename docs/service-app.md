@@ -71,6 +71,11 @@ write, and either its anchor and whether it was found, or whether the file exist
 defines what the edit adds. The run exits 1 naming each difference, and `--install` runs
 nothing. Bring each difference to the template, then run `inject` again.
 
+webappgen copies and edits go-web-sdk-template v0.18.0. A service copied from v0.17.0 differs
+from it in `mise.toml`'s `[tools]` table and in the CI workflow's check and integration jobs, so
+`inject` leaves it unedited. Run webappgen v0.4.0 on it, or bring its tool table and CI jobs to
+v0.18.0 first.
+
 ## Deploying
 
 Build the client, then the service: the client's `mise run build` writes `dist/`, and the

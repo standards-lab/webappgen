@@ -3,27 +3,29 @@
 task.run_auto_install = false
 
 [tools]
-"aqua:air-verse/air" = "1.67.4"
-"github:standards-lab/claude-plugins" = { version = "0.25.0", version_prefix = "marathon/v" }
-go = "1.27.4"
-golangci-lint = "2.15.0"
+"aqua:air-verse/air" = "1.67.5"
+"github:standards-lab/claude-plugins" = { version = "0.27.0", version_prefix = "marathon/v" }
+go = "1.27.5"
+golangci-lint = "2.16.0"
 jq = "1.8.2"
 
 [env]
 APP_ENV = "local"
 GO_MODULES = "."
+HOLDS = '''
+'''
 
 [tasks.check]
 description = "Build the web client in client and run its own check (scripts/check/client.sh), then build, vet, format, fix, tidy, test the unit tier, and lint every module, vetting, fixing, and linting the integration suite too, then run lint-context and lint-references at the project root and, when the project is nested, at the git top level, running the step scripts under scripts/check/ through bash; writes only the client's dist/"
 run = ["bash scripts/check/client.sh", "bash scripts/check.sh"]
 
 [tasks.currency]
-description = "Report every requirement, Go version, tool, and action pin behind its latest, running the script through bash since gonew drops its executable bit; writes nothing"
-run = "bash scripts/currency.sh"
+description = "Report every mise tool, Go version, toolchain line, direct and tool requirement, and action pin behind its latest, a held one with its reason, running the script through bash since gonew drops its executable bit; writes nothing"
+run = "bash scripts/currency.sh report"
 
 [tasks.upgrade]
-description = "Upgrade every module's go directive to the current Go minor with no toolchain line, its direct requirements, and the local mise tools to their latest, rewriting go.mod and mise.toml"
-run = "bash scripts/upgrade.sh"
+description = "Bump the mise tools, then each module's go directive (to the current Go minor, with no toolchain line) and direct and tool requirements, with a tidy, then the action pins, to their latest, but a held one, running the script through bash; rewrites mise.toml, go.mod, go.sum, and the workflows"
+run = "bash scripts/currency.sh upgrade"
 
 [tasks.build]
 depends = ["client:build"]

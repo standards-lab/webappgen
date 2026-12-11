@@ -25,7 +25,7 @@ project's tasks, deployment, and the contributor workflow.
   Its goldens, in `test/testdata/`, are the starter's `README.md` and `mise.toml` templates as the
   kind writes them for `my-app`, byte for byte.
 - **Service-app kind** (built): [`internal/serviceapp`](../internal/serviceapp/): `new service-app
-  <module> <dir>` copies go-web-sdk-template v0.17.0 with gonew, and `inject service-app
+  <module> <dir>` copies go-web-sdk-template v0.18.0 with gonew, and `inject service-app
   <service-dir>` takes an existing copy; each writes the client, its Go package,
   `internal/app/client.go`, `scripts/check/client.sh`, `scripts/dev.sh`, and `.air.toml`, and edits
   the service's wiring, `mise.toml`, `mise.agent.toml`, and CI. `inject` leaves a service that
@@ -46,8 +46,9 @@ project's tasks, deployment, and the contributor workflow.
 - **The repository's own tasks** (built): [`mise-tasks/check`](../mise-tasks/check) runs the
   step scripts in [`scripts/check/`](../scripts/check/), and [`mise.agent.toml`](../mise.agent.toml)
   adds a `check:<step>` task for each and the Go step's `vet`, `test`, and `lint` gates from
-  `.agent/mise-tasks/`. `mise run currency` covers the starter's package pins and layer tags. Unit
-  tests sit in each package's `test/`.
+  `.agent/mise-tasks/`. `mise run currency` runs the shared `scripts/currency.sh` and
+  `scripts/currency-written.sh`, and there is no `mise run upgrade`
+  ([docs/pins.md](../docs/pins.md)). Unit tests sit in each package's `test/`.
 - **Release** (built): [`release.yml`](../.github/workflows/release.yml): a tag on main
   triggers the workflow, which runs `scripts/pack.sh` to build four archives and `SHA256SUMS`,
   attaches them to a draft release, then publishes it.

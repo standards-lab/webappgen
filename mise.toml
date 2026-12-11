@@ -4,30 +4,33 @@
 task.run_auto_install = false
 
 [tools]
-"aqua:air-verse/air" = "1.67.4"
-"github:standards-lab/claude-plugins" = { version = "0.25.0", version_prefix = "marathon/v" }
+"aqua:air-verse/air" = "1.67.5"
+"github:standards-lab/claude-plugins" = { version = "0.27.0", version_prefix = "marathon/v" }
 actionlint = "1.7.12"
-go = "1.27.4"
-golangci-lint = "2.15.0"
+go = "1.27.5"
+golangci-lint = "2.16.0"
 jq = "1.8.2"
-node = "26.14.0"
-pnpm = "12.25.1"
-shellcheck = "0.11.0"
+node = "26.15.0"
+pnpm = "12.29.0"
+shellcheck = "0.12.0"
 "github:microsoft/typescript-go" = { version = "7.0.2", version_prefix = "typescript/v", bin_path = "package/lib" }
 
 [tools."http:chrome-headless-shell"]
-version = "158.0.8127.88"
+version = "159.0.8154.59"
 version_list_url = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json"
 version_json_path = ".channels.Stable.version"
 
 [tools."http:chrome-headless-shell".platforms]
-linux-x64 = { url = "https://storage.googleapis.com/chrome-for-testing-public/{{ version }}/linux64/chrome-headless-shell-linux64.zip", checksum = "sha256:63401333cc587645bfaeea7f0c90958b327d249251e23954a47f30112ca23d5b", size = "132091593" }
-linux-arm64 = { url = "https://storage.googleapis.com/chrome-for-testing-public/{{ version }}/linux-arm64/chrome-headless-shell-linux-arm64.zip", checksum = "sha256:9f89b7ef6574e4bbf6ddda9f17f1fab5626e93d6f7d852653232d0d3554df975", size = "129942265" }
-macos-x64 = { url = "https://storage.googleapis.com/chrome-for-testing-public/{{ version }}/mac-x64/chrome-headless-shell-mac-x64.zip", checksum = "sha256:dc1ac31965cb2ec7794aed8c66127aceea304ae15353cd56fc4b8bde44091548", size = "112314759" }
-macos-arm64 = { url = "https://storage.googleapis.com/chrome-for-testing-public/{{ version }}/mac-arm64/chrome-headless-shell-mac-arm64.zip", checksum = "sha256:69320f6869c4defbbdac8b8fa83aef65dc63975e83bbd06899b75dbea5c464b3", size = "105060087" }
+linux-x64 = { url = "https://storage.googleapis.com/chrome-for-testing-public/{{ version }}/linux64/chrome-headless-shell-linux64.zip", checksum = "sha256:175781202ddace36fc99c5f7ea3d610bb43a6e0bebe318ac61fd4480b0d3f693", size = "131910365" }
+linux-arm64 = { url = "https://storage.googleapis.com/chrome-for-testing-public/{{ version }}/linux-arm64/chrome-headless-shell-linux-arm64.zip", checksum = "sha256:d5ab64c278bdc6902aa45101a5b35901436e6f1334c4792a5272a1f1976f1359", size = "130026028" }
+macos-x64 = { url = "https://storage.googleapis.com/chrome-for-testing-public/{{ version }}/mac-x64/chrome-headless-shell-mac-x64.zip", checksum = "sha256:a4d6ed656087e7465f2a72a59878680497b3b1771c38fa10292b576bd0bc6566", size = "112067380" }
+macos-arm64 = { url = "https://storage.googleapis.com/chrome-for-testing-public/{{ version }}/mac-arm64/chrome-headless-shell-mac-arm64.zip", checksum = "sha256:ecc6d4de24a3b0319fd1c6b7c284d05c6798ce4649c4b74a7d657fd6ad1b4c3b", size = "105776399" }
 
 [env]
 GOWORK = "off"
+GO_MODULES = "."
+HOLDS = '''
+'''
 
 [tasks.install]
 description = "Install the pins, the module's requirements, the starter's packages into .cache/pnpm-store, and the service-app kind's pins and the template's requirements into the module cache; reads the network"
@@ -46,6 +49,6 @@ description = "Format all Go source"
 run = "gofmt -w ."
 
 [tasks.currency]
-description = "Report the go directive, each direct requirement, mise tool, starter package pin and layer tag, and action pin behind its latest, exiting nonzero if any; reads the network"
-run = "scripts/currency.sh"
+description = "Report every mise tool, the go directive, toolchain line, and direct requirements, and each action pin behind its latest, a held one with its reason (scripts/currency.sh report), then the service-app kind's template and gonew pins and the starter's package pins and layer tags (scripts/currency-written.sh), exiting nonzero if either reports a trailing pin or fails; reads the network and writes nothing. There is no upgrade task: the starter copies the CLI's tool pins, and Chrome's checksums are taken by hand"
+run = "status=0; scripts/currency.sh report || status=1; scripts/currency-written.sh || status=1; exit $status"
 quiet = true

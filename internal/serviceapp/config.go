@@ -26,7 +26,7 @@ const (
 
 // AirTool is the pin [PlanConfig] adds to the service's mise.toml, air,
 // which its dev task runs, as the line it writes into [tools].
-const AirTool = `"aqua:air-verse/air" = "1.67.4"`
+const AirTool = `"aqua:air-verse/air" = "1.67.5"`
 
 // Insert is one insertion of a [ConfigEdit].
 type Insert struct {
@@ -433,9 +433,9 @@ func tomlString(s string) string {
 }
 
 const toolsTable = `[tools]
-"github:standards-lab/claude-plugins" = { version = "0.25.0", version_prefix = "marathon/v" }
-go = "1.27.4"
-golangci-lint = "2.15.0"
+"github:standards-lab/claude-plugins" = { version = "0.27.0", version_prefix = "marathon/v" }
+go = "1.27.5"
+golangci-lint = "2.16.0"
 jq = "1.8.2"
 `
 
@@ -469,7 +469,7 @@ const checkJob = `  check:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: jdx/mise-action@v5.4.0
+      - uses: jdx/mise-action@v5.6.0
 
       - name: mise run check
         run: mise run check
@@ -481,7 +481,7 @@ const integrationJob = `  integration:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: jdx/mise-action@v5.4.0
+      - uses: jdx/mise-action@v5.6.0
 
       - name: go test -tags integration
         run: go test -race -count=1 -tags integration ./integration/

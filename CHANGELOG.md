@@ -8,6 +8,53 @@ changelog; this one records the CLI's.
 
 ## [Unreleased]
 
+## [v0.5.0] - 2026-12-11
+
+The written project takes web-foundation v0.6.0 and web-components v0.11.0, whose Settings dialog
+gains a Code lines row, and its lock moves past the cross-spawn and minimatch advisories. The
+service-app kind copies go-web-sdk-template v0.18.0, so `inject service-app` takes a v0.18.0 copy
+and leaves a v0.17.0 one unedited. `mise run currency` runs the workspace's shared currency script
+beside one for the pins only webappgen has, and the CLI and the written project take their
+toolchain and packages at their latest.
+
+### Added
+
+- The written project's Settings dialog, of either kind, gains a fifth row, Code lines, with wrap
+  and scroll, from web-components v0.11.0's `sl-settings`. Like the theme's rows, a choice in it
+  applies to the page and is stored at once. On a short screen, wide or 390px, the dialog stays on
+  the screen with its header in view while its body scrolls, and nothing scrolls sideways.
+
+### Changed
+
+- `new service-app` copies go-web-sdk-template v0.18.0, with gonew from golang.org/x/tools
+  v0.54.0. Both `new service-app` and `inject service-app` anchor their edits on v0.18.0's text,
+  whose `[tools]` table and CI check and integration jobs differ from v0.17.0's.
+  Migration: `inject service-app` leaves a service copied from v0.17.0 unedited, naming those
+  three differences; run webappgen v0.4.0, or bring its tool table and CI jobs to v0.18.0 first.
+  A written service's `mise run currency` and `mise run upgrade` need bash 4 or later on macOS:
+  v0.18.0's `scripts/currency.sh` uses `mapfile`, which macOS's bash 3.2 lacks. webappgen's own
+  `mise run currency` runs the same script, so it needs bash 4 or later on macOS too.
+- The written project takes `@standards-lab/web-foundation` v0.6.0 and
+  `@standards-lab/web-components` v0.11.0, @types/node 26.6.12, prettier 3.10.2,
+  typescript-eslint 8.75.0, vite 8.4.2, and rolldown 1.4.0, the version vite 8.4.2 accepts.
+  typescript stays at 6.0.3, held to typescript-eslint's peer range, below 6.1.0.
+- The CLI and the written project take Node.js 26.15.0, pnpm 12.29.0, shellcheck 0.12.0, and
+  chrome-headless-shell 159.0.8154.59, and the CLI and the service-app kind take air 1.67.5.
+- webappgen builds with go-core v0.15.0 and go-cli-sdk v0.5.0 on Go 1.27.5, and takes
+  golangci-lint 2.16.0, marathon 0.27.0, and jdx/mise-action v5.6.0 in its workflows.
+- `mise run currency` runs the shared `scripts/currency.sh` in its report mode, with a `HOLDS`
+  list in `mise.toml`, then `scripts/currency-written.sh`, which reports the template and gonew
+  pins and the starter's package pins and layer tags; it fails when either reports a trailing pin
+  or fails. webappgen has no `mise run upgrade`: the starter copies the CLI's tool pins, and
+  Chrome's checksums are taken by hand. `docs/pins.md` says which pins move together.
+
+### Fixed
+
+- The starter's `pnpm-lock.yaml` takes cross-spawn 7.1.2 and minimatch 11.0.12, which clear the
+  advisories published against 7.0.6 and 11.0.9, and drops the second vite, 8.3.8, and its rolldown,
+  1.2.19, that web-icons' optional vite peer had pulled in. An OSV query of every package in the
+  lock names no advisory.
+
 ## [v0.4.0] - 2026-12-01
 
 The written project takes web-foundation v0.5.0 and web-components v0.4.0: its page is exactly the
@@ -181,7 +228,8 @@ copied file; the spike is archived and never a dependency. The module depends on
   on amd64 and arm64, and publishes `webappgen-vX.Y.Z-<os>-<arch>.tar.gz` archives and their
   `SHA256SUMS` on the GitHub release, so `mise use github:standards-lab/webappgen` installs it.
 
-[Unreleased]: https://github.com/standards-lab/webappgen/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/standards-lab/webappgen/compare/v0.5.0...HEAD
+[v0.5.0]: https://github.com/standards-lab/webappgen/compare/v0.4.0...v0.5.0
 [v0.4.0]: https://github.com/standards-lab/webappgen/compare/v0.3.0...v0.4.0
 [v0.3.0]: https://github.com/standards-lab/webappgen/compare/v0.2.1...v0.3.0
 [v0.2.1]: https://github.com/standards-lab/webappgen/compare/v0.2.0...v0.2.1
