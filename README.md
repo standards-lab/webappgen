@@ -76,8 +76,8 @@ with web-icons' glyphs:
 - **Help**, on the ? key, opens a dialog listing the page's keyboard shortcuts
   (web-components' `sl-shortcuts`).
 - **Settings**, on the S key, opens a dialog of five rows (web-components' `sl-settings`): the
-  color, scheme, space, and type of the theme, and Code lines, whether a code block's long lines
-  wrap or scroll. A choice applies and is stored at once, and the stored choice applies before
+  theme's color, scheme, space, and type, and Code lines, which sets whether a code block's long
+  lines wrap or scroll. A choice applies and is stored at once, and the stored choice applies before
   first paint on every later visit.
 
 Each dialog closes on its Close button or Escape. The page ignores ? and S inside a text field.
@@ -178,9 +178,8 @@ in each package's `test/`, with fixtures in `test/testdata/`. golangci-lint's te
 only an `export_test.go`, and only to export a clock or probe hook the API can't reach
 deterministically.
 
-[docs/pins.md](docs/pins.md) says which pins move together, how a bump is made, and what
-`mise run currency` reports. There is no `mise run upgrade`: the starter copies the CLI's tool
-pins, and Chrome's checksums are taken by hand.
+[docs/pins.md](docs/pins.md) says which pins move together, how a bump is made, what
+`mise run currency` reports, and why there is no `mise run upgrade`.
 
 A release is a `vX.Y.Z` tag pushed on main's merge commit, with its `CHANGELOG.md` section; the
 release workflow tags nothing. It refuses a tag whose commit isn't on main, checks, and builds

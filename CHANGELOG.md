@@ -27,19 +27,19 @@ toolchain and packages at their latest.
 ### Changed
 
 - `new service-app` copies go-web-sdk-template v0.18.0, with gonew from golang.org/x/tools
-  v0.54.0, and both `new service-app` and `inject service-app` edit the service as that version
-  has it: its `[tools]` table and its CI's check and integration jobs differ from v0.17.0's.
+  v0.54.0. Both `new service-app` and `inject service-app` anchor their edits on v0.18.0's text,
+  whose `[tools]` table and CI check and integration jobs differ from v0.17.0's.
   Migration: `inject service-app` leaves a service copied from v0.17.0 unedited, naming those
   three differences; run webappgen v0.4.0, or bring its tool table and CI jobs to v0.18.0 first.
   A written service's `mise run currency` and `mise run upgrade` need bash 4 or later on macOS:
-  v0.18.0's `scripts/currency.sh` uses `mapfile`, which macOS's bash 3.2 lacks.
+  v0.18.0's `scripts/currency.sh` uses `mapfile`, which macOS's bash 3.2 lacks. webappgen's own
+  `mise run currency` runs the same script, so it needs bash 4 or later on macOS too.
 - The written project takes `@standards-lab/web-foundation` v0.6.0 and
   `@standards-lab/web-components` v0.11.0, @types/node 26.6.12, prettier 3.10.2,
   typescript-eslint 8.75.0, vite 8.4.2, and rolldown 1.4.0, the version vite 8.4.2 accepts.
   typescript stays at 6.0.3, held to typescript-eslint's peer range, below 6.1.0.
 - The CLI and the written project take Node.js 26.15.0, pnpm 12.29.0, shellcheck 0.12.0, and
-  chrome-headless-shell 159.0.8154.59, and the service-app kind's air pin, the CLI's too, is
-  1.67.5.
+  chrome-headless-shell 159.0.8154.59, and the CLI and the service-app kind take air 1.67.5.
 - webappgen builds with go-core v0.15.0 and go-cli-sdk v0.5.0 on Go 1.27.5, and takes
   golangci-lint 2.16.0, marathon 0.27.0, and jdx/mise-action v5.6.0 in its workflows.
 - `mise run currency` runs the shared `scripts/currency.sh` in its report mode, with a `HOLDS`
@@ -51,9 +51,9 @@ toolchain and packages at their latest.
 ### Fixed
 
 - The starter's `pnpm-lock.yaml` takes cross-spawn 7.1.2 and minimatch 11.0.12, which clear the
-  advisories published against 7.0.6 and 11.0.9, and drops the second vite, 8.3.8, and its
-  rolldown, 1.2.19, that web-icons' optional vite peer had held. An OSV query of every package in
-  the lock names no advisory.
+  advisories published against 7.0.6 and 11.0.9, and drops the second vite, 8.3.8, and its rolldown,
+  1.2.19, that web-icons' optional vite peer had pulled in. An OSV query of every package in the
+  lock names no advisory.
 
 ## [v0.4.0] - 2026-12-01
 

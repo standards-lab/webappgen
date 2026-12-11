@@ -46,10 +46,9 @@ project's tasks, deployment, and the contributor workflow.
 - **The repository's own tasks** (built): [`mise-tasks/check`](../mise-tasks/check) runs the
   step scripts in [`scripts/check/`](../scripts/check/), and [`mise.agent.toml`](../mise.agent.toml)
   adds a `check:<step>` task for each and the Go step's `vet`, `test`, and `lint` gates from
-  `.agent/mise-tasks/`. `mise run currency` runs the shared `scripts/currency.sh` in its report
-  mode, then `scripts/currency-written.sh` for the service-app kind's pins and the starter's
-  package pins and layer tags; there is no `mise run upgrade`. Unit tests sit in each package's
-  `test/`.
+  `.agent/mise-tasks/`. `mise run currency` runs the shared `scripts/currency.sh` and
+  `scripts/currency-written.sh`, and there is no `mise run upgrade`
+  ([docs/pins.md](../docs/pins.md)). Unit tests sit in each package's `test/`.
 - **Release** (built): [`release.yml`](../.github/workflows/release.yml): a tag on main
   triggers the workflow, which runs `scripts/pack.sh` to build four archives and `SHA256SUMS`,
   attaches them to a draft release, then publishes it.
