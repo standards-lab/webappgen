@@ -8,6 +8,15 @@ changelog; this one records the CLI's.
 
 ## [Unreleased]
 
+## [v0.5.0] - 2026-12-11
+
+The written project takes web-foundation v0.6.0 and web-components v0.11.0, whose Settings dialog
+gains a Code lines row, and its lock moves past the cross-spawn and minimatch advisories. The
+service-app kind copies go-web-sdk-template v0.18.0, so `inject service-app` takes a v0.18.0 copy
+and leaves a v0.17.0 one unedited. `mise run currency` runs the workspace's shared currency script
+beside one for the pins only webappgen has, and the CLI and the written project take their
+toolchain and packages at their latest.
+
 ### Added
 
 - The written project's Settings dialog, of either kind, gains a fifth row, Code lines, with wrap
@@ -219,7 +228,8 @@ copied file; the spike is archived and never a dependency. The module depends on
   on amd64 and arm64, and publishes `webappgen-vX.Y.Z-<os>-<arch>.tar.gz` archives and their
   `SHA256SUMS` on the GitHub release, so `mise use github:standards-lab/webappgen` installs it.
 
-[Unreleased]: https://github.com/standards-lab/webappgen/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/standards-lab/webappgen/compare/v0.5.0...HEAD
+[v0.5.0]: https://github.com/standards-lab/webappgen/compare/v0.4.0...v0.5.0
 [v0.4.0]: https://github.com/standards-lab/webappgen/compare/v0.3.0...v0.4.0
 [v0.3.0]: https://github.com/standards-lab/webappgen/compare/v0.2.1...v0.3.0
 [v0.2.1]: https://github.com/standards-lab/webappgen/compare/v0.2.0...v0.2.1
